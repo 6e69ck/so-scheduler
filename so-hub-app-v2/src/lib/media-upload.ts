@@ -32,17 +32,31 @@ function checkAbort(signal: AbortSignal) {
 // The caller's AbortSignal controls every request in the upload sequence.
 async function uploadRequest<T>(path: string, body: unknown, token: string, signal: AbortSignal): Promise<T> {
   checkAbort(signal);
-  if (!API_URL) throw new ApiError('The API address is not configured.');
-  const response = await expoFetch(`${API_URL}/api/v2${path}`, {
-    method: 'POST', signal,
-    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  });
+  if (!API_URL) throw new ApiError("Can't reach server");
+  let response: Response;
+  try {
+    response = await expoFetch(`${API_URL}/api/v2${path}`, {
+      method: 'POST', signal,
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } catch (error) { checkAbort(signal); throw new ApiError("Can't reach server"); }
   const result = await response.json().catch(() => null) as { error?: string } | null;
   checkAbort(signal);
+  if (response.status >= 500) throw new ApiError("Can't reach server", response.status);
   if (!response.ok) throw new ApiError(result?.error || `Upload request failed (${response.status}).`, response.status);
   if (!result) throw new ApiError('The API returned an invalid upload response.');
   return result as T;
+}
+
+async function storageUpload(url: string, body: BodyInit, contentType: string, signal: AbortSignal): Promise<Response> {
+  checkAbort(signal);
+  let response: Response;
+  try { response = await expoFetch(url, { method: 'PUT', body, headers: { 'Content-Type': contentType }, signal }); }
+  catch (error) { checkAbort(signal); throw new ApiError("Can't reach server"); }
+  checkAbort(signal);
+  if (response.status >= 500) throw new ApiError("Can't reach server", response.status);
+  return response;
 }
 
 async function hashFile(file: File, size: number, signal: AbortSignal, onProgress?: ProgressCallback): Promise<string> {
@@ -113,8 +127,7 @@ export async function pickAndUpload(type: 'image' | 'video', token: string, sign
           if (bytes.byteLength !== length) throw new Error('The selected file changed. Please choose it again.');
           const part = await uploadRequest<{ uploadUrl: string }>('/uploads/part', { key: ticket.key, uploadId: ticket.uploadId, partNumber }, token, signal);
           if (!part.uploadUrl) throw new Error('The API did not return an upload URL.');
-          const response = await expoFetch(part.uploadUrl, { method: 'PUT', body: bytes, headers: { 'Content-Type': contentType }, signal });
-          checkAbort(signal);
+          const response = await storageUpload(part.uploadUrl, bytes, contentType, signal);
           if (!response.ok) throw new Error(`Upload part ${partNumber} failed. Please try again.`);
           const ETag = response.headers.get('etag');
           if (!ETag) throw new Error('Storage did not confirm the uploaded part. Please try again.');
@@ -126,8 +139,7 @@ export async function pickAndUpload(type: 'image' | 'video', token: string, sign
       } finally { handle.close(); }
     } else {
       if (!ticket.uploadUrl || size >= multipartThreshold) throw new Error('The API did not prepare a multipart upload for this file.');
-      const uploaded = await expoFetch(ticket.uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': contentType }, signal });
-      checkAbort(signal);
+      const uploaded = await storageUpload(ticket.uploadUrl, file, contentType, signal);
       if (!uploaded.ok) throw new Error('Upload failed. Please try again.');
     }
     checkAbort(signal);
