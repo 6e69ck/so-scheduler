@@ -1,3 +1,4 @@
+import { isAttachmentUrl, registerMediaRoutes } from './media-routes.js';
 import { randomBytes } from 'node:crypto';
 import express, { type Request, type Response } from 'express';
 import mongoose from 'mongoose';
@@ -177,6 +178,8 @@ export function createApp(store: DemoStore = createDemoStore()) {
     if (req.method === 'OPTIONS') return res.sendStatus(204);
     next();
   });
+
+  const media = registerMediaRoutes(app, { requireAdmin, requireApproved, store });
 
   app.get('/health', (_req, res) => {
     const mongo = isMongoActive();
@@ -428,12 +431,16 @@ export function createApp(store: DemoStore = createDemoStore()) {
       if (!Array.isArray(req.body.attachments) || req.body.attachments.length > 20
         || req.body.attachments.some((item: unknown) => !item || typeof item !== 'object'
           || !['link', 'image', 'video'].includes((item as Attachment).type)
-          || typeof (item as Attachment).url !== 'string')) {
+          || !isAttachmentUrl((item as Attachment).url))) {
         return res.status(400).json({ error: 'Invalid post attachments' });
       }
       patch.attachments = req.body.attachments as Attachment[];
     }
     if (!Object.keys(patch).length) return res.status(400).json({ error: 'No editable post fields provided' });
+    if (patch.attachments) {
+      const mediaError = await media.claimAttachments(patch.attachments);
+      if (mediaError) return res.status(400).json({ error: mediaError });
+    }
     const nextText = `${patch.description ?? current.description} ${patch.body ?? current.body}`;
     const mentionData = await mentions(nextText);
     const editedAt = new Date().toISOString();
@@ -673,9 +680,12 @@ export function createApp(store: DemoStore = createDemoStore()) {
     const body = clean(req.body?.body);
     if ((type !== 'info' && type !== 'event') || !title || !body) return res.status(400).json({ error: 'type, title and body are required' });
     const attachments: Attachment[] = Array.isArray(req.body?.attachments) ? req.body.attachments : [];
-    if (attachments.length > 20 || attachments.some((attachment) => !['link', 'image', 'video'].includes(attachment?.type) || typeof attachment.url !== 'string' || !/^https?:\/\//i.test(attachment.url))) {
+    if (attachments.length > 20 || attachments.some((attachment) => !['link', 'image', 'video'].includes(attachment?.type) || typeof attachment.url !== 'string' || !isAttachmentUrl(attachment.url))) {
       return res.status(400).json({ error: 'Invalid attachment' });
     }
+
+    const mediaError = await media.claimAttachments(attachments);
+    if (mediaError) return res.status(400).json({ error: mediaError });
 
     let eventId: string | undefined;
     let createdEvent: Event | undefined;
@@ -694,8 +704,10 @@ export function createApp(store: DemoStore = createDemoStore()) {
         if (!isIso(startsAt) || !isIso(endsAt) || Date.parse(endsAt) <= Date.parse(startsAt)) {
           return res.status(400).json({ error: 'Event requires eventId or ISO8601 startsAt and endsAt' });
         }
+        const arrivalLeadMinutes = input?.arrivalLeadMinutes ?? null;
+        if (arrivalLeadMinutes !== null && (!Number.isInteger(arrivalLeadMinutes) || arrivalLeadMinutes < 0 || arrivalLeadMinutes > 1440)) return res.status(400).json({ error: 'Arrival lead time must be 0–1440 minutes' });
         createdEvent = {
-          id: hexId(), title, description, startsAt, endsAt,
+          id: hexId(), title, description, startsAt, endsAt, arrivalLeadMinutes,
           location: clean(input?.location),
           capacity: Number.isInteger(input?.capacity) && input.capacity > 0 ? input.capacity : null,
           goingUserIds: [], noUserIds: [], status: 'published',

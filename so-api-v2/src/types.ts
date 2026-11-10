@@ -40,6 +40,7 @@ export interface Event {
   endsAt: IsoTime;
   location: string;
   capacity: number | null;
+  arrivalLeadMinutes?: number | null;
   goingUserIds: string[];
   noUserIds: string[];
   sourceShowId?: string;

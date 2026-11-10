@@ -4,6 +4,8 @@ Routing only. Consult at most five linked sources for a task; verify repository 
 
 ## Project features
 
+- **R2 uploads, deduplication, expiry** → [R2 media](memory/projects/so-api-v2/r2-media-uploads.md); trigger words: upload image/video, 5 GB, SHA-256, one hour, missing objects, storage credentials.
+
 - **Shows history and period picker** → [Show history](memory/projects/so-hub-app-v2/show-history-navigation.md); trigger words: eye toggle, past shows, monthly/yearly, period input, full-width show cards.
 
 - **Compact post headers** → [Post headers](memory/projects/so-hub-app-v2/post-headers.md); trigger words: poster top left, type top right, edited time date, no Posted by, attendee photo spacing.
