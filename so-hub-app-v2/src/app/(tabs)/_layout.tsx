@@ -8,9 +8,9 @@ import { useHub } from '../../lib/hub-context';
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
   const { currentUser } = useHub();
-  return <Tabs screenOptions={({ route }) => ({
+  return <Tabs screenOptions={({ route, navigation }) => ({
     headerShown: true,
-    header: () => <TopBar title={route.name === 'index' ? 'Team Hub' : route.name === 'notifications' ? 'Notifications' : route.name === 'management' ? 'Management' : 'Shows'} profile={route.name === 'index'} />,
+    header: () => <TopBar title={route.name === 'index' ? 'Team Hub' : route.name === 'notifications' ? 'Notifications' : route.name === 'management' ? 'Management' : 'Shows'} profile={route.name === 'index'} history={route.name === 'events' ? { active: (route.params as { history?: string } | undefined)?.history === '1', onToggle: () => navigation.setParams({ history: (route.params as { history?: string } | undefined)?.history === '1' ? '0' : '1' }) } : undefined} />,
     tabBarActiveTintColor: colors.accent,
     tabBarInactiveTintColor: colors.muted,
     tabBarStyle: { backgroundColor: colors.panel, borderTopColor: colors.line, height: 52 + Math.max(insets.bottom, 8), paddingTop: 5, paddingBottom: Math.max(insets.bottom, 8) },

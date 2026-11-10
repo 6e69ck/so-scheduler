@@ -28,8 +28,7 @@ export default function ManagementScreen() {
     finally { setSaving(false); }
   };
   const userRow = (user: User) => <Pressable key={user.id} accessibilityRole="button" onPress={() => open(user)} style={styles.row}><View style={styles.rowText}><Text style={styles.name}>{user.displayName || user.fullName}</Text><Text style={styles.meta}>@{user.username} · {user.email}</Text></View><Text style={styles.edit}>Edit</Text></Pressable>;
-  return <Screen>
-    {loading ? <ActivityIndicator color={colors.accent} /> : null}
+  return <Screen refreshing={loading} onRefresh={() => { void load(); }}>
     {states.map((status) => {
       const group = users.filter((user) => (user.status === 'approved' ? 'active' : user.status === 'pending' ? 'inactive' : user.status === 'rejected' ? 'suspended' : user.status) === status);
       const legacy = status === 'inactive' ? group.filter((user) => !!user.legacyImportId) : [];

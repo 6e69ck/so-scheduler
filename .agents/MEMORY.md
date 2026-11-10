@@ -4,6 +4,8 @@ Routing only. Consult at most five linked sources for a task; verify repository 
 
 ## Project features
 
+- **Shows history and period picker** → [Show history](memory/projects/so-hub-app-v2/show-history-navigation.md); trigger words: eye toggle, past shows, monthly/yearly, period input, full-width show cards.
+
 - **Compact post headers** → [Post headers](memory/projects/so-hub-app-v2/post-headers.md); trigger words: poster top left, type top right, edited time date, no Posted by, attendee photo spacing.
 
 - **Immediate attendee list updates** → [Show details](memory/projects/so-hub-app-v2/event-details.md); trigger words: optimistic roster, Going Not going Pending, clickable attendee row, redundant Profile label, RSVP rollback.

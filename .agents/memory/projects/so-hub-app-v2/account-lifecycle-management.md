@@ -1,5 +1,7 @@
 # Native account lifecycle and Management
 
+[stated] (2026-11-10) Management uses the same refresh indicator as other tabs so loading does not shift user rows downward.
+
 [stated] (2026-11-10) Group legacy accounts together under Waiting for approval because they are likely to remain there.
 
 [observed] (2026-11-10) Imported inactive accounts are identified by their preserved `legacyImportId` and displayed in a collapsed Legacy accounts group below ordinary approval requests; expanding it retains access to individual user settings.

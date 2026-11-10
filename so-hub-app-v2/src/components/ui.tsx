@@ -84,7 +84,7 @@ export const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   screenContent: { padding: 12, paddingBottom: 20 },
   edgeToEdge: { paddingHorizontal: 0, paddingTop: 10 },
-  eventCard: { backgroundColor: colors.panel, borderRadius: 6, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, padding: 12, marginBottom: 8 },
+  eventCard: { backgroundColor: colors.panel, padding: 12, marginBottom: 8 },
   eventTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 },
   eventMonth: { color: colors.accent, fontWeight: '600', fontSize: 12 },
   eventDay: { color: colors.text, fontWeight: '600', fontSize: 28, lineHeight: 34 },

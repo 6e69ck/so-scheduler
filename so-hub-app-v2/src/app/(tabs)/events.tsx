@@ -1,10 +1,12 @@
-import { useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { EventCard } from '../../components/ui';
 import { colors } from '../../components/theme';
 import { useHub } from '../../lib/hub-context';
 import { calendarSnapTarget } from '../../lib/calendar-scroll';
 import { CreateEventModal } from '../../components/create-event-modal';
+import { PeriodNavigator } from '../../components/period-navigator';
 import { VectorIcon } from '../../components/vector-icon';
 
 const weekdays = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -17,7 +19,9 @@ function monthDays(year: number, month: number) {
 export default function EventsScreen() {
   const { events, currentUser, createEvent, createPost } = useHub();
   const [createVisible, setCreateVisible] = useState(false);
-  const [showPast, setShowPast] = useState(false);
+  const { history } = useLocalSearchParams<{ history?: string }>();
+  const showHistory = history === '1';
+  const [historyGrouping, setHistoryGrouping] = useState<'month' | 'year'>('month');
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const pendingSnap = useRef<number | null>(null);
   const eventPositions = useRef<Record<string, number>>({});
@@ -25,13 +29,52 @@ export default function EventsScreen() {
   const [calendarHeight, setCalendarHeight] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(0);
   const [expanded, setExpanded] = useState(true);
-  const [monthOffset, setMonthOffset] = useState(0);
-  const [today] = useState(() => new Date());
+  const [calendarPeriod, setCalendarPeriod] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  const [historyPeriod, setHistoryPeriod] = useState(() => {
+    const latest = events.filter((event) => new Date(event.endsAt).getTime() < Date.now()).sort((a, b) => b.startsAt.localeCompare(a.startsAt))[0];
+    const date = latest ? new Date(latest.startsAt) : new Date();
+    return new Date(date.getFullYear(), date.getMonth(), 1);
+  });
+  const previousHistory = useRef<boolean | undefined>(undefined);
+  const [today, setToday] = useState(() => new Date());
+  useFocusEffect(useCallback(() => { setToday(new Date()); }, []));
+  useEffect(() => {
+    if (previousHistory.current === showHistory) return;
+    previousHistory.current = showHistory;
+    pendingSnap.current = null; isExpandedRef.current = true; setExpanded(true);
+    if (!showHistory) {
+      const now = new Date();
+      setToday(now); setCalendarPeriod(new Date(now.getFullYear(), now.getMonth(), 1));
+    } else {
+      const latest = events.filter((event) => new Date(event.endsAt).getTime() < Date.now()).sort((a, b) => b.startsAt.localeCompare(a.startsAt))[0];
+      const date = latest ? new Date(latest.startsAt) : new Date();
+      setHistoryPeriod(new Date(date.getFullYear(), date.getMonth(), 1));
+    }
+  }, [showHistory, events]);
 
-  const viewed = useMemo(() => new Date(today.getFullYear(), today.getMonth() + monthOffset, 1), [today, monthOffset]);
+  const viewed = calendarPeriod;
   const days = useMemo(() => monthDays(viewed.getFullYear(), viewed.getMonth()), [viewed]);
   const eventDays = useMemo(() => new Set(events.filter((event) => { const d = new Date(event.startsAt); return d.getFullYear() === viewed.getFullYear() && d.getMonth() === viewed.getMonth(); }).map((event) => new Date(event.startsAt).getDate())), [events, viewed]);
-  const visible = useMemo(() => events.filter((event) => showPast || new Date(event.endsAt).getTime() >= today.getTime()).sort((a, b) => a.startsAt.localeCompare(b.startsAt)), [events, today, showPast]);
+  const visible = useMemo(() => events.filter((event) => new Date(event.endsAt).getTime() >= today.getTime()).sort((a, b) => a.startsAt.localeCompare(b.startsAt)), [events, today]);
+
+  const historyGroups = useMemo(() => {
+    const groups = new Map<string, { key: string; label: string; events: typeof events }>();
+    for (const event of events.filter((item) => {
+      const starts = new Date(item.startsAt);
+      return new Date(item.endsAt).getTime() < today.getTime() && starts.getFullYear() === historyPeriod.getFullYear()
+        && (historyGrouping === 'year' || starts.getMonth() === historyPeriod.getMonth());
+    }).sort((a, b) => b.startsAt.localeCompare(a.startsAt))) {
+      const date = new Date(event.startsAt);
+      const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+      let group = groups.get(key);
+      if (!group) {
+        group = { key, label: date.toLocaleDateString('en-CA', { month: 'long' }), events: [] };
+        groups.set(key, group);
+      }
+      group.events.push(event);
+    }
+    return [...groups.values()];
+  }, [events, today, historyGrouping, historyPeriod]);
 
   function snapTo(y: number) {
     if (pendingSnap.current === y) return;
@@ -66,7 +109,12 @@ export default function EventsScreen() {
   }
 
   return <View style={styles.screen}>
-    <ScrollView
+    {showHistory ? <ScrollView key="history" contentContainerStyle={styles.historyContent} showsVerticalScrollIndicator={false}>
+      <View style={styles.historyToolbar}><Text style={styles.historyLabel}>Group past shows by</Text><View style={styles.historyChoices}>{(['month', 'year'] as const).map((grouping) => <Pressable key={grouping} accessibilityRole="button" accessibilityState={{ selected: historyGrouping === grouping }} onPress={() => setHistoryGrouping(grouping)} style={[styles.historyChoice, historyGrouping === grouping && styles.historyChoiceSelected]}><Text style={[styles.historyChoiceText, historyGrouping === grouping && styles.historyChoiceTextSelected]}>{grouping === 'month' ? 'Month' : 'Year'}</Text></Pressable>)}</View></View>
+      <PeriodNavigator value={historyPeriod} mode={historyGrouping} onChange={setHistoryPeriod} />
+      {historyGroups.length ? historyGroups.map((group) => <View key={group.key}>{historyGrouping === 'year' ? <Text accessibilityRole="header" style={styles.historyHeading}>{group.label}</Text> : null}{group.events.map((event) => <EventCard key={event.id} event={event} />)}</View>) : <Text style={styles.empty}>No past shows in {historyGrouping === 'year' ? historyPeriod.getFullYear() : historyPeriod.toLocaleDateString('en-CA', { month: 'long', year: 'numeric' })}.</Text>}
+    </ScrollView> : <ScrollView
+      key="upcoming"
       ref={scroll}
       contentInsetAdjustmentBehavior="never"
       onLayout={(event) => setViewportHeight(event.nativeEvent.layout.height)}
@@ -98,11 +146,7 @@ export default function EventsScreen() {
         const height = Math.round(event.nativeEvent.layout.height);
         setCalendarHeight((prev) => (prev === height ? prev : height));
       }}>
-        <View style={styles.monthRow}>
-          <Text style={styles.monthTitle}>{viewed.toLocaleDateString('en-CA', { month: 'long', year: 'numeric' })}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => setMonthOffset((n) => n - 1)} style={styles.monthArrow}><VectorIcon name="previous" color={colors.accent} /></Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Next month" onPress={() => setMonthOffset((n) => n + 1)} style={styles.monthArrow}><VectorIcon name="next" color={colors.accent} /></Pressable>
-        </View>
+        <PeriodNavigator value={viewed} onChange={setCalendarPeriod} />
         <View style={styles.weekRow}>{weekdays.map((day, index) => <Text key={`${day}-${index}`} style={styles.weekday}>{day}</Text>)}</View>
         <View style={styles.grid}>{days.map((day, index) => {
           const isToday = day === today.getDate() && viewed.getMonth() === today.getMonth() && viewed.getFullYear() === today.getFullYear();
@@ -120,10 +164,9 @@ export default function EventsScreen() {
         style={styles.handle}
       ><VectorIcon name={expanded ? 'up' : 'down'} color={colors.accent} /></Pressable>
       <View style={styles.events}>
-        {currentUser.role === 'admin' ? <Pressable accessibilityRole="button" onPress={() => setShowPast((value) => !value)} style={styles.pastToggle}><Text style={styles.pastToggleText}>{showPast ? 'Showing all shows · Hide past' : 'Upcoming shows · Show past'}</Text></Pressable> : null}
         {visible.length ? visible.map((event) => <View key={event.id} onLayout={(layout) => { eventPositions.current[event.id] = layout.nativeEvent.layout.y; }}><EventCard event={event} /></View>) : <Text style={styles.empty}>No upcoming shows.</Text>}
       </View>
-    </ScrollView>
+    </ScrollView>}
     {currentUser.role === 'admin' ? <Pressable accessibilityRole="button" accessibilityLabel="Create show" onPress={() => setCreateVisible(true)} style={styles.fab}><VectorIcon name="plus" color={colors.accentInk} size={24} /></Pressable> : null}
     {currentUser.role === 'admin' ? <CreateEventModal visible={createVisible} onClose={() => setCreateVisible(false)} onSubmit={async (input, publishToFeed) => {
       const created = await createEvent(input);
@@ -137,9 +180,6 @@ export default function EventsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  monthRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, minHeight: 48 },
-  monthTitle: { color: colors.text, fontSize: 16, fontWeight: '600', flex: 1 },
-  monthArrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   weekRow: { flexDirection: 'row', paddingHorizontal: 8 },
   weekday: { color: colors.muted, fontSize: 12, textAlign: 'center', width: '14.2857%', paddingVertical: 6 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 8, paddingBottom: 6 },
@@ -152,8 +192,16 @@ const styles = StyleSheet.create({
   dayDot: { position: 'absolute', bottom: 2, width: 4, height: 4, borderRadius: 2, backgroundColor: colors.accent },
   todayDot: { backgroundColor: colors.accentInk },
   handle: { height: 32, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
-  events: { padding: 12, paddingTop: 8 },
-  pastToggle: { alignSelf: 'flex-start', paddingVertical: 9, paddingHorizontal: 3, marginBottom: 7 }, pastToggleText: { color: colors.accent, fontSize: 13 },
-  empty: { color: colors.muted, fontSize: 14, paddingVertical: 12 },
+  events: { paddingVertical: 8 },
+  historyContent: { paddingBottom: 96 },
+  historyToolbar: { paddingHorizontal: 12, minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  historyLabel: { color: colors.muted, fontSize: 12, flex: 1 },
+  historyChoices: { flexDirection: 'row', gap: 4 },
+  historyChoice: { minHeight: 44, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  historyChoiceSelected: { borderBottomColor: colors.accent },
+  historyChoiceText: { color: colors.muted, fontSize: 13 },
+  historyChoiceTextSelected: { color: colors.accent, fontWeight: '600' },
+  historyHeading: { color: colors.text, fontSize: 14, fontWeight: '600', paddingHorizontal: 12, paddingVertical: 12 },
+  empty: { color: colors.muted, fontSize: 14, paddingVertical: 12, paddingHorizontal: 12 },
   fab: { position: 'absolute', bottom: 24, right: 20, width: 56, height: 56, borderRadius: 28, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', elevation: 8 },
 });
