@@ -4,9 +4,9 @@ Routing only. Consult at most five linked sources for a task; verify repository 
 
 ## Project features
 
-- **API, auth, schemas, migration, development relay** → [`so-api-v2`](memory/projects/so-api-v2/README.md); trigger words: Express, Mongo, JWT, schema, V1, Show, invoice, transaction, import, relay, invoice URL, push tokens, profile update, post editing, username registration, mentions.
+- **API, auth, schemas, migration, development relay** → [`so-api-v2`](memory/projects/so-api-v2/README.md); trigger words: Express, Mongo, JWT, schema, V1, Show, invoice, transaction, import, relay, invoice URL, push tokens, profile update, on-demand profile, post editing, username registration, mentions, API routes, architecture summary.
 - **Shared Hub product behavior** → [`so-hub-v2`](memory/projects/so-hub-v2/README.md); trigger words: posts, events, RSVP, notifications, mentions, calendar, palette.
-- **Native app behavior and UX** → [`so-hub-app-v2`](memory/projects/so-hub-app-v2/README.md); trigger words: Expo, React Native, login flash, event details, admin controls, profile, notifications, calendar collapse, post details, active show, show editor, Material picker, Markdown, YouTube embeds, attachments, design.
+- **Native app behavior and UX** → [`so-hub-app-v2`](memory/projects/so-hub-app-v2/README.md); trigger words: Expo, React Native, login flash, attendee profile, N/A RSVP, optimistic RSVP, show selector, Shows, event details, admin controls, profile save, discard edits, profile image crop, notification empty state, owl, calendar date jump, invoice link, financial disclosure, YouTube embeds, attachments, design.
 - **Astro website** → [`so-hub-site-v2`](memory/projects/so-hub-site-v2/README.md); trigger words: Astro, React islands, website mirror, media.
 
 ## Decisions

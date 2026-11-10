@@ -11,14 +11,16 @@ export type Event = {
   location: string; capacity: number | null; goingUserIds: string[]; noUserIds: string[];
   sourceShowId?: string; status: string;
 };
-export type RosterMember = { id: string; username: string; displayName: string; pfp: string | null };
+export type CreateEventInput = Pick<Event, 'title' | 'description' | 'startsAt' | 'endsAt' | 'location' | 'capacity'> | { sourceShowId: string; description?: string };
+export type RosterMember = { id: string; username: string; displayName: string; pfp?: string | null; isRegistered?: boolean };
+export type MemberProfile = { id: string; username: string; displayName: string; description: string; pfp: string | null };
 export type Show = {
   _id: string; show: string; clientName: string; companyName: string; date: string;
   startTime: string; endTime: string; location: string; billingAddress: string;
   billingName: string; billingPhone: string; notes: string;
   status: 'None' | 'Planning' | 'Confirmed' | 'Completed'; salesAssoc: string;
   clientPhone: string; clientEmail: string; totalPrice: number; gear: string[];
-  staff: string[]; neededPeople: number; eventNumber?: number; linkedId?: string | null;
+  staff: string[]; neededPeople: number; eventNumber?: number; linkedId?: string | null; v2EventId?: string | null;
   surcharges: { name: string; value: string }[]; isPublished: boolean; publishedAt?: string | null;
 };
 export type ActiveShow = {

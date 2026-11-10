@@ -16,18 +16,22 @@ import { parseTorontoDateTime } from '../lib/date-time';
 import { VectorIcon } from './vector-icon';
 import { MaterialDateField, MaterialTimeField } from './material-date-time-picker';
 import { MentionTextInput } from './mention-text-input';
-import type { PostAttachment, RosterMember } from '../lib/data';
+import type { Event, PostAttachment, RosterMember, Show } from '../lib/data';
 
 interface CreatePostModalProps {
   visible: boolean;
   onClose: () => void;
   users: RosterMember[];
+  events: Event[];
+  shows: Show[];
   onSubmit: (params: {
     type: 'info' | 'event';
     title: string;
     description?: string;
     body: string;
     attachments: PostAttachment[];
+    eventId?: string;
+    sourceShowId?: string;
     event?: {
       startsAt: string;
       endsAt: string;
@@ -37,17 +41,13 @@ interface CreatePostModalProps {
   }) => Promise<void>;
 }
 
-export function CreatePostModal({ visible, onClose, onSubmit, users }: CreatePostModalProps) {
+export function CreatePostModal({ visible, onClose, onSubmit, users, events, shows }: CreatePostModalProps) {
   const [type, setType] = useState<'info' | 'event'>('info');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [body, setBody] = useState('');
   const [attachments, setAttachments] = useState<PostAttachment[]>([]);
   const [attachmentDialogVisible, setAttachmentDialogVisible] = useState(false);
-  const [newAttachmentType, setNewAttachmentType] = useState<PostAttachment['type']>('link');
-  const [newAttachmentUrl, setNewAttachmentUrl] = useState('');
-  const [newAttachmentTitle, setNewAttachmentTitle] = useState('');
-  const [attachmentError, setAttachmentError] = useState('');
 
   // Event specific fields
   const [location, setLocation] = useState('');
@@ -56,6 +56,8 @@ export function CreatePostModal({ visible, onClose, onSubmit, users }: CreatePos
   const [endDate, setEndDate] = useState('');
   const [endTime, setEndTime] = useState('17:00');
   const [capacity, setCapacity] = useState('');
+  const [selectedShowId, setSelectedShowId] = useState('');
+  const [showPickerVisible, setShowPickerVisible] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -71,6 +73,7 @@ export function CreatePostModal({ visible, onClose, onSubmit, users }: CreatePos
     setEndDate('');
     setEndTime('17:00');
     setCapacity('');
+    setSelectedShowId('');
     setError('');
   }
 
@@ -91,11 +94,18 @@ export function CreatePostModal({ visible, onClose, onSubmit, users }: CreatePos
     let eventPayload: { startsAt: string; endsAt: string; location: string; capacity?: number | null } | undefined;
 
     if (type === 'event') {
-      if (!startDate.trim() || !location.trim()) {
+      if (selectedShowId) {
+        eventPayload = undefined;
+      } else if (!startDate.trim() || !location.trim()) {
         setError('Location and start date are required for events.');
         return;
       }
+      if (!selectedShowId) {
       const actualEndDate = endDate.trim() || startDate.trim();
+      if (capacity.trim() && (!/^\d+$/.test(capacity.trim()) || Number(capacity) < 1)) {
+        setError('Capacity must be a positive whole number.');
+        return;
+      }
       const startsAt = parseTorontoDateTime(startDate.trim(), startTime.trim());
       const endsAt = parseTorontoDateTime(actualEndDate, endTime.trim());
 
@@ -110,6 +120,7 @@ export function CreatePostModal({ visible, onClose, onSubmit, users }: CreatePos
         location: location.trim(),
         capacity: capacity.trim() ? parseInt(capacity.trim(), 10) : null,
       };
+      }
     }
 
     setError('');
@@ -121,6 +132,8 @@ export function CreatePostModal({ visible, onClose, onSubmit, users }: CreatePos
         description: description.trim(),
         body: body.trim(),
         attachments: attachments.map((item) => ({ ...item, url: item.url.trim(), title: item.title?.trim() })).filter((item) => item.url),
+        eventId: type === 'event' ? events.find((item) => item.sourceShowId === selectedShowId)?.id : undefined,
+        sourceShowId: type === 'event' ? selectedShowId || undefined : undefined,
         event: eventPayload,
       });
       reset();
@@ -189,17 +202,25 @@ export function CreatePostModal({ visible, onClose, onSubmit, users }: CreatePos
 
           <Text style={styles.label}>Attachments</Text>
           {attachments.map((item, index) => <View key={`attachment-${index}`} style={styles.attachmentRow}>
-            <View style={styles.attachmentTypes}>{(['link', 'image', 'video'] as const).map((attachmentType) => <Pressable key={attachmentType} accessibilityRole="button" onPress={() => setAttachments((current) => current.map((entry, position) => position === index ? { ...entry, type: attachmentType } : entry))} style={[styles.attachmentType, item.type === attachmentType && styles.attachmentTypeActive]}><Text style={[styles.attachmentTypeText, item.type === attachmentType && styles.attachmentTypeTextActive]}>{attachmentType === 'link' ? 'Link' : attachmentType === 'image' ? 'Image' : 'Video'}</Text></Pressable>)}</View>
+            <Text style={styles.attachmentKind}>{item.type === 'link' ? 'Link attachment' : item.type === 'image' ? 'Image attachment' : 'Video attachment'}</Text>
             <TextInput value={item.url} onChangeText={(url) => setAttachments((current) => current.map((entry, position) => position === index ? { ...entry, url } : entry))} placeholder={item.type === 'video' ? 'Video URL or YouTube link' : item.type === 'image' ? 'Image URL' : 'Link URL (YouTube links embed automatically)'} placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} keyboardType="url" style={styles.input} />
             <TextInput value={item.title || ''} onChangeText={(title) => setAttachments((current) => current.map((entry, position) => position === index ? { ...entry, title } : entry))} placeholder="Label (optional)" placeholderTextColor={colors.muted} style={styles.input} />
             <Pressable accessibilityRole="button" onPress={() => setAttachments((current) => current.filter((_, position) => position !== index))} style={styles.removeAttachment}><Text style={styles.removeAttachmentText}>Remove attachment</Text></Pressable>
           </View>)}
-          {attachments.length < 20 ? <Pressable accessibilityRole="button" onPress={() => { setNewAttachmentType('link'); setNewAttachmentUrl(''); setNewAttachmentTitle(''); setAttachmentError(''); setAttachmentDialogVisible(true); }} style={styles.addAttachment}><VectorIcon name="plus" color={colors.accent} size={16} /><Text style={styles.addAttachmentText}>Add attachment</Text></Pressable> : null}
+          {attachments.length < 20 ? <Pressable accessibilityRole="button" onPress={() => setAttachmentDialogVisible(true)} style={styles.addAttachment}><VectorIcon name="plus" color={colors.accent} size={16} /><Text style={styles.addAttachmentText}>Add attachment</Text></Pressable> : null}
 
           {type === 'event' ? (
             <View style={styles.eventSection}>
               <Text style={styles.sectionHeader}>Event Details</Text>
 
+              <Text style={styles.label}>Link to a show (optional)</Text>
+              <Pressable accessibilityRole="button" onPress={() => setShowPickerVisible(true)} style={styles.showPicker}>
+                <Text style={styles.showPickerText}>{shows.find((item) => item._id === selectedShowId)?.show || 'Choose a show'}</Text>
+                <VectorIcon name="down" color={colors.accent} size={18} />
+              </Pressable>
+              {selectedShowId ? <Text style={styles.showSummary}>{(() => { const selectedShow = shows.find((item) => item._id === selectedShowId); const linkedEvent = events.find((item) => item.sourceShowId === selectedShowId); return linkedEvent ? `${new Date(linkedEvent.startsAt).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' })} · ${linkedEvent.location}` : selectedShow ? `${new Date(selectedShow.date).toLocaleDateString('en-CA', { dateStyle: 'medium' })} · ${selectedShow.startTime}–${selectedShow.endTime} · ${selectedShow.location}` : ''; })()}</Text> : null}
+
+              {!selectedShowId ? <>
               <Text style={styles.label}>Location *</Text>
               <TextInput
                 style={styles.input}
@@ -222,6 +243,7 @@ export function CreatePostModal({ visible, onClose, onSubmit, users }: CreatePos
                 onChangeText={setCapacity}
                 keyboardType="numeric"
               />
+              </> : null}
             </View>
           ) : null}
 
@@ -236,19 +258,20 @@ export function CreatePostModal({ visible, onClose, onSubmit, users }: CreatePos
         </ScrollView>
         <Modal visible={attachmentDialogVisible} transparent animationType="fade" onRequestClose={() => setAttachmentDialogVisible(false)}>
           <View style={styles.attachmentBackdrop}><View style={styles.attachmentDialog}>
-            <Text style={styles.dialogTitle}>Add attachment</Text>
-            <View style={styles.attachmentTypes}>{(['link', 'image', 'video'] as const).map((attachmentType) => <Pressable key={attachmentType} accessibilityRole="button" onPress={() => setNewAttachmentType(attachmentType)} style={[styles.attachmentType, newAttachmentType === attachmentType && styles.attachmentTypeActive]}><Text style={[styles.attachmentTypeText, newAttachmentType === attachmentType && styles.attachmentTypeTextActive]}>{attachmentType === 'link' ? 'Link' : attachmentType === 'image' ? 'Image' : 'Video'}</Text></Pressable>)}</View>
-            <Text style={styles.label}>{newAttachmentType === 'image' ? 'Image URL' : newAttachmentType === 'video' ? 'Video URL or YouTube link' : 'Link URL (YouTube links embed automatically)'}</Text>
-            <TextInput value={newAttachmentUrl} onChangeText={setNewAttachmentUrl} placeholder="https://…" placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} keyboardType="url" style={styles.input} />
-            <Text style={styles.label}>Display name (optional)</Text>
-            <TextInput value={newAttachmentTitle} onChangeText={setNewAttachmentTitle} placeholder="Attachment name" placeholderTextColor={colors.muted} style={styles.input} />
-            {attachmentError ? <Text accessibilityRole="alert" style={styles.errorText}>{attachmentError}</Text> : null}
-            <View style={styles.dialogActions}><Pressable accessibilityRole="button" onPress={() => setAttachmentDialogVisible(false)} style={styles.dialogSecondary}><Text style={styles.dialogSecondaryText}>Cancel</Text></Pressable><Pressable accessibilityRole="button" onPress={() => {
-              const url = newAttachmentUrl.trim();
-              if (!/^https?:\/\//i.test(url)) { setAttachmentError('Enter a valid http or https attachment URL.'); return; }
-              setAttachments((current) => [...current, { type: newAttachmentType, url, ...(newAttachmentTitle.trim() ? { title: newAttachmentTitle.trim() } : {}) }]);
-              setError(''); setAttachmentError(''); setAttachmentDialogVisible(false);
-            }} style={styles.dialogPrimary}><Text style={styles.dialogPrimaryText}>Add</Text></Pressable></View>
+            <Text style={styles.dialogTitle}>Choose attachment type</Text>
+            <Text style={styles.showOptionMeta}>You can add its URL and label after choosing.</Text>
+            {(['link', 'image', 'video'] as const).map((attachmentType) => <Pressable key={attachmentType} accessibilityRole="button" onPress={() => { setAttachments((current) => [...current, { type: attachmentType, url: '' }]); setAttachmentDialogVisible(false); }} style={styles.showOption}><Text style={styles.showOptionTitle}>{attachmentType === 'link' ? 'Link' : attachmentType === 'image' ? 'Image' : 'Video'}</Text><Text style={styles.showOptionMeta}>{attachmentType === 'video' ? 'Video URL or YouTube link' : attachmentType === 'image' ? 'Image URL' : 'Website link'}</Text></Pressable>)}
+            <Pressable accessibilityRole="button" onPress={() => setAttachmentDialogVisible(false)} style={styles.dialogSecondary}><Text style={styles.dialogSecondaryText}>Cancel</Text></Pressable>
+          </View></View>
+        </Modal>
+        <Modal visible={showPickerVisible} transparent animationType="fade" onRequestClose={() => setShowPickerVisible(false)}>
+          <View style={styles.attachmentBackdrop}><View style={styles.attachmentDialog}>
+            <Text style={styles.dialogTitle}>Choose a show</Text>
+            <ScrollView style={styles.showOptions}>
+              <Pressable accessibilityRole="button" onPress={() => { setSelectedShowId(''); setShowPickerVisible(false); }} style={styles.showOption}><Text style={styles.showOptionTitle}>Create a new event</Text><Text style={styles.showOptionMeta}>Enter the event details below</Text></Pressable>
+              {shows.slice().sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()).map((show) => <Pressable key={show._id} accessibilityRole="button" onPress={() => { setSelectedShowId(show._id); setShowPickerVisible(false); }} style={styles.showOption}><Text style={styles.showOptionTitle}>{show.show}</Text><Text style={styles.showOptionMeta}>{new Date(show.date).toLocaleDateString('en-CA', { dateStyle: 'medium' })} · {show.startTime}–{show.endTime} · {show.location}{events.some((event) => event.sourceShowId === show._id && event.status !== 'published') ? ' · Draft' : ''}</Text></Pressable>)}
+            </ScrollView>
+            <Pressable accessibilityRole="button" onPress={() => setShowPickerVisible(false)} style={styles.dialogSecondary}><Text style={styles.dialogSecondaryText}>Cancel</Text></Pressable>
           </View></View>
         </Modal>
       </KeyboardAvoidingView>
@@ -356,6 +379,7 @@ const styles = StyleSheet.create({
     paddingTop: 10,
   },
   attachmentRow: { backgroundColor: colors.panel, borderColor: colors.line, borderWidth: StyleSheet.hairlineWidth, borderRadius: 5, padding: 10, marginBottom: 8 },
+  attachmentKind: { color: colors.accent, fontSize: 12, fontWeight: '600', marginBottom: 8 },
   attachmentTypes: { flexDirection: 'row', gap: 6, marginBottom: 8 },
   attachmentType: { paddingHorizontal: 10, paddingVertical: 6, backgroundColor: colors.panelAlt, borderRadius: 4 },
   attachmentTypeActive: { backgroundColor: colors.accent },
@@ -368,6 +392,13 @@ const styles = StyleSheet.create({
   attachmentBackdrop: { flex: 1, backgroundColor: '#0009', justifyContent: 'center', padding: 20 },
   attachmentDialog: { backgroundColor: colors.panel, padding: 16, borderWidth: 1, borderColor: colors.line, borderRadius: 6 },
   dialogTitle: { color: colors.text, fontSize: 17, fontWeight: '700', marginBottom: 8 },
+  showPicker: { minHeight: 46, paddingHorizontal: 11, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.panel, borderRadius: 5, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  showPickerText: { color: colors.text, fontSize: 14, flex: 1 },
+  showSummary: { color: colors.muted, fontSize: 12, marginTop: 6 },
+  showOptions: { maxHeight: 380 },
+  showOption: { paddingVertical: 11, paddingHorizontal: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  showOptionTitle: { color: colors.text, fontSize: 14, fontWeight: '600' },
+  showOptionMeta: { color: colors.muted, fontSize: 12, lineHeight: 18, marginTop: 3 },
   dialogActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 16 },
   dialogSecondary: { minWidth: 76, minHeight: 42, alignItems: 'center', justifyContent: 'center' },
   dialogSecondaryText: { color: colors.muted, fontSize: 13 },

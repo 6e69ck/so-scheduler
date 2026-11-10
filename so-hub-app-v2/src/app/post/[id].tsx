@@ -53,10 +53,10 @@ export default function PostDetailsScreen() {
     <Markdown value={post.body} />
     {editedAt ? <Text style={styles.edited}>Edited at {editedAt}{post.editedBy !== post.authorId ? ` by @${post.editedByUsername || 'admin'}` : ''}</Text> : null}
     {event ? <Pressable accessibilityRole="button" onPress={() => router.push(`/event/${event.id}` as Href)} style={styles.event}>
-      <Text style={styles.eventLabel}>Event details</Text><Text style={styles.eventTitle}>{event.title}</Text>
+      <Text style={styles.eventLabel}>Show details</Text><Text style={styles.eventTitle}>{event.title}</Text>
       <Text style={styles.eventMeta}>{new Date(event.startsAt).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' })}</Text>
       {event.location ? <Text style={styles.eventMeta}>{event.location}</Text> : null}
-      <View style={styles.openRow}><Text style={styles.openEvent}>Open event</Text><VectorIcon name="next" color={colors.accent} size={16} /></View>
+      <View style={styles.openRow}><Text style={styles.openEvent}>Open show</Text><VectorIcon name="next" color={colors.accent} size={16} /></View>
     </Pressable> : null}
     {post.attachments.length ? <View style={styles.attachments}><Text style={styles.sectionTitle}>Attachments</Text>{post.attachments.map((attachment, index) => <View key={`${attachment.url}-${index}`} style={styles.attachment}><PostAttachmentPreview attachment={attachment} onImagePress={setImageUri} onLinkPress={(url) => { if (!opening) void openAttachment(url); }} /></View>)}</View> : null}
     <Modal visible={!!imageUri} animationType="fade" presentationStyle="fullScreen" onRequestClose={() => setImageUri(null)}>
@@ -80,7 +80,7 @@ const styles = StyleSheet.create({
   attachment: { backgroundColor: colors.panel, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, borderRadius: 5, padding: 10, marginBottom: 7 },
   attachmentType: { color: colors.muted, fontSize: 10, fontWeight: '700' }, attachmentTitle: { color: colors.text, fontSize: 13, marginTop: 4 }, imagePreview: { width: '100%', height: 220, backgroundColor: colors.panelAlt, borderRadius: 4 }, imageViewer: { flex: 1, backgroundColor: '#000', alignItems: 'center', justifyContent: 'center' }, imageClose: { position: 'absolute', zIndex: 1, top: 24, right: 16, width: 44, height: 44, borderRadius: 22, backgroundColor: '#222', alignItems: 'center', justifyContent: 'center' },
   author: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.line, paddingTop: 12, marginTop: 22 },
-  edited: { color: colors.muted, fontSize: 11, marginTop: 10 }, editFab: { position: 'absolute', right: 20, bottom: 22, width: 56, height: 56, borderRadius: 28, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', elevation: 7 },
+  edited: { color: colors.muted, fontSize: 11, marginTop: 10 }, editFab: { position: 'absolute', right: 20, bottom: 36, width: 56, height: 56, borderRadius: 28, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', elevation: 7 },
   avatar: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.panelAlt, alignItems: 'center', justifyContent: 'center' }, avatarText: { color: colors.accent, fontSize: 13 }, authorText: { color: colors.muted, fontSize: 12 },
   error: { color: colors.danger, fontSize: 13, marginTop: 10 }, button: { backgroundColor: colors.panelAlt, paddingHorizontal: 22, paddingVertical: 11, borderRadius: 5, marginTop: 14 }, buttonText: { color: colors.text },
 });

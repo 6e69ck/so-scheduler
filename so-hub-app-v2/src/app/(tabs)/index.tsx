@@ -1,20 +1,26 @@
 import React, { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { PostCard, Screen } from '../../components/ui';
 import { colors } from '../../components/theme';
 import { useHub } from '../../lib/hub-context';
 import { CreatePostModal } from '../../components/create-post-modal';
-import type { ActiveShow } from '../../lib/data';
+import type { ActiveShow, Show } from '../../lib/data';
 import { ActiveShowCard } from '../../components/active-show-card';
 import { VectorIcon } from '../../components/vector-icon';
 
 export default function HomeScreen() {
-  const { posts, users, currentUser, createPost, refresh, getActiveShow } = useHub();
+  const { posts, users, events, currentUser, createPost, createEvent, updateEvent, updateShow, listShows, refresh, getActiveShow } = useHub();
   const [modalVisible, setModalVisible] = useState(false);
   const [activeShow, setActiveShow] = useState<ActiveShow | null>(null);
+  const [shows, setShows] = useState<Show[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const isAdmin = currentUser.role === 'admin';
+
+  async function openPostComposer() {
+    try { setShows(await listShows()); } catch { setShows([]); }
+    setModalVisible(true);
+  }
 
   const refreshHome = useCallback(async () => {
     setRefreshing(true);
@@ -45,7 +51,7 @@ export default function HomeScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Create Post or Event"
-          onPress={() => setModalVisible(true)}
+          onPress={() => { void openPostComposer(); }}
           style={styles.fab}
         >
           <VectorIcon name="plus" color={colors.accentInk} size={24} />
@@ -56,7 +62,23 @@ export default function HomeScreen() {
         visible={modalVisible}
         onClose={() => setModalVisible(false)}
         users={users}
-        onSubmit={createPost}
+        events={events}
+        shows={shows}
+        onSubmit={async (params) => {
+          const { sourceShowId, ...postParams } = params;
+          let eventId = postParams.eventId;
+          if (sourceShowId && !eventId) {
+            const created = await createEvent({ sourceShowId, description: params.description || '' });
+            eventId = created.id;
+          } else if (eventId && events.find((event) => event.id === eventId)?.status !== 'published') {
+            await updateEvent(eventId, { status: 'published' });
+          }
+          await createPost({ ...postParams, eventId });
+          if (sourceShowId) {
+            try { await updateShow(sourceShowId, { isPublished: true, publishedAt: new Date().toISOString() }); }
+            catch { Alert.alert('Post published', 'The Home post was published, but the scheduling show announcement status could not be updated.'); }
+          }
+        }}
       />
     </View>
   );

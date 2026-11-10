@@ -20,6 +20,7 @@ export default function EventsScreen() {
   const [showPast, setShowPast] = useState(false);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const pendingSnap = useRef<number | null>(null);
+  const eventPositions = useRef<Record<string, number>>({});
   const isExpandedRef = useRef(true);
   const [calendarHeight, setCalendarHeight] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(0);
@@ -47,6 +48,21 @@ export default function EventsScreen() {
     const offset = event.nativeEvent.contentOffset.y;
     const target = calendarSnapTarget(offset, calendarHeight, velocity);
     if (target !== null && Math.abs(offset - target) > 2) snapTo(target);
+  }
+
+  function selectDay(day: number) {
+    const selected = new Date(viewed.getFullYear(), viewed.getMonth(), day);
+    const sameDay = visible.find((event) => {
+      const starts = new Date(event.startsAt);
+      return starts.getFullYear() === selected.getFullYear() && starts.getMonth() === selected.getMonth() && starts.getDate() === selected.getDate();
+    });
+    const target = sameDay ?? visible.find((event) => new Date(event.startsAt).getTime() >= selected.getTime());
+    if (!target) return;
+    const y = calendarHeight + 32 + (eventPositions.current[target.id] ?? 0);
+    isExpandedRef.current = false;
+    setExpanded(false);
+    pendingSnap.current = y;
+    scroll.current?.scrollTo({ y, animated: true });
   }
 
   return <View style={styles.screen}>
@@ -90,10 +106,10 @@ export default function EventsScreen() {
         <View style={styles.weekRow}>{weekdays.map((day, index) => <Text key={`${day}-${index}`} style={styles.weekday}>{day}</Text>)}</View>
         <View style={styles.grid}>{days.map((day, index) => {
           const isToday = day === today.getDate() && viewed.getMonth() === today.getMonth() && viewed.getFullYear() === today.getFullYear();
-          return <View key={index} style={styles.dayCell}>{day ? <View style={[styles.dayNumber, isToday && styles.today]}>
+          return <View key={index} style={styles.dayCell}>{day ? <Pressable accessibilityRole="button" accessibilityLabel={`Show scheduled for ${viewed.toLocaleDateString('en-CA', { month: 'long' })} ${day}`} onPress={() => selectDay(day)} style={[styles.dayNumber, isToday && styles.today, eventDays.has(day) && styles.hasEvents]}>
             <Text style={[styles.dayText, isToday && styles.todayText]}>{day}</Text>
             {eventDays.has(day) ? <View style={[styles.dayDot, isToday && styles.todayDot]} /> : null}
-          </View> : null}</View>;
+          </Pressable> : null}</View>;
         })}</View>
       </View>
       <Pressable
@@ -104,16 +120,16 @@ export default function EventsScreen() {
         style={styles.handle}
       ><VectorIcon name={expanded ? 'up' : 'down'} color={colors.accent} /></Pressable>
       <View style={styles.events}>
-        {currentUser.role === 'admin' ? <Pressable accessibilityRole="button" onPress={() => setShowPast((value) => !value)} style={styles.pastToggle}><Text style={styles.pastToggleText}>{showPast ? 'Showing all events · Hide past' : 'Upcoming events · Show past'}</Text></Pressable> : null}
-        {visible.length ? visible.map((event) => <EventCard key={event.id} event={event} />) : <Text style={styles.empty}>No upcoming events.</Text>}
+        {currentUser.role === 'admin' ? <Pressable accessibilityRole="button" onPress={() => setShowPast((value) => !value)} style={styles.pastToggle}><Text style={styles.pastToggleText}>{showPast ? 'Showing all shows · Hide past' : 'Upcoming shows · Show past'}</Text></Pressable> : null}
+        {visible.length ? visible.map((event) => <View key={event.id} onLayout={(layout) => { eventPositions.current[event.id] = layout.nativeEvent.layout.y; }}><EventCard event={event} /></View>) : <Text style={styles.empty}>No upcoming shows.</Text>}
       </View>
     </ScrollView>
-    {currentUser.role === 'admin' ? <Pressable accessibilityRole="button" accessibilityLabel="Create event" onPress={() => setCreateVisible(true)} style={styles.fab}><VectorIcon name="plus" color={colors.accentInk} size={24} /></Pressable> : null}
+    {currentUser.role === 'admin' ? <Pressable accessibilityRole="button" accessibilityLabel="Create show" onPress={() => setCreateVisible(true)} style={styles.fab}><VectorIcon name="plus" color={colors.accentInk} size={24} /></Pressable> : null}
     {currentUser.role === 'admin' ? <CreateEventModal visible={createVisible} onClose={() => setCreateVisible(false)} onSubmit={async (input, publishToFeed) => {
       const created = await createEvent(input);
       if (publishToFeed) {
         try { await createPost({ type: 'event', title: created.title, description: created.description, body: created.description || 'New event', eventId: created.id }); }
-        catch { Alert.alert('Event created', 'The event is in Events, but its Home post could not be published. You can publish it from Event details.'); }
+        catch { Alert.alert('Show created', 'The show is in Shows, but its Home post could not be published. You can publish it from Show details.'); }
       }
     }} /> : null}
   </View>;
@@ -129,6 +145,7 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 8, paddingBottom: 6 },
   dayCell: { width: '14.2857%', height: 40, alignItems: 'center', justifyContent: 'center' },
   dayNumber: { width: 32, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 4 },
+  hasEvents: { borderWidth: 1, borderColor: colors.accent },
   today: { backgroundColor: colors.accent },
   dayText: { color: colors.text, fontSize: 13 },
   todayText: { color: colors.accentInk },

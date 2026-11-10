@@ -11,3 +11,5 @@
 - [Development API relay](development-api-relay.md)
 - [Post Editing And Profile](post-editing-and-profile.md)
 - [Legacy Invoice Url](legacy-invoice-url.md)
+- [Routes and architecture summary](../../../../so-api-v2/API_ROUTES_AND_ARCHITECTURE.md)
+- [On-demand member profiles](member-profiles-on-demand.md)

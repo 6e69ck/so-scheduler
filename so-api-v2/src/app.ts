@@ -18,9 +18,9 @@ function sanitizeUser(user: User): Omit<User, 'passwordHash'> {
   return safe;
 }
 function directoryUser(target: User, viewer: User) {
-  return viewer.role === 'admin'
-    ? sanitizeUser(target)
-    : { id: target.id, username: target.username, displayName: target.displayName, pfp: target.pfp };
+  if (viewer.role !== 'admin') return { id: target.id, username: target.username, displayName: target.displayName };
+  const { pfp: _profileImage, ...directory } = sanitizeUser(target);
+  return directory;
 }
 
 export function createApp(store: DemoStore = createDemoStore()) {
@@ -33,6 +33,24 @@ export function createApp(store: DemoStore = createDemoStore()) {
       return (doc as unknown as User) || null;
     }
     return store.users.find((u) => u.id === id) || null;
+  }
+
+  async function hiddenEventUserIds(viewer: User, events: Event[] = []): Promise<Set<string>> {
+    if (viewer.role === 'admin') return new Set();
+    const [approved, unapproved] = isMongoActive()
+      ? await Promise.all([
+        UserModel.find({ status: 'approved' }).select('id').lean() as unknown as Promise<Pick<User, 'id'>[]>,
+        UserModel.find({ status: { $ne: 'approved' } }).select('id').lean() as unknown as Promise<Pick<User, 'id'>[]>,
+      ])
+      : [store.users.filter((item) => item.status === 'approved'), store.users.filter((item) => item.status !== 'approved')];
+    const approvedIds = new Set(approved.map((item) => item.id));
+    const hiddenIds = new Set(unapproved.map((item) => item.id));
+    for (const event of events) {
+      for (const id of [...event.goingUserIds, ...event.noUserIds]) {
+        if (/^[a-f0-9]{8}$/i.test(id) && !approvedIds.has(id)) hiddenIds.add(id);
+      }
+    }
+    return hiddenIds;
   }
 
   async function resolveViewer(req: Request): Promise<User | null> {
@@ -290,6 +308,14 @@ export function createApp(store: DemoStore = createDemoStore()) {
     return res.json({ user: sanitizeUser(user) });
   });
 
+  app.get('/api/v2/users/:id/profile', async (req, res) => {
+    const viewer = await requireApproved(req, res);
+    if (!viewer) return;
+    const target = await findUserById(req.params.id);
+    if (!target || (target.status !== 'approved' && viewer.role !== 'admin')) return res.status(404).json({ error: 'User not found' });
+    return res.json({ user: { id: target.id, username: target.username, displayName: target.displayName, description: target.description || '', pfp: target.pfp || null } });
+  });
+
   app.patch('/api/v2/users/me', async (req, res) => {
     const user = await requireApproved(req, res);
     if (!user) return;
@@ -327,21 +353,24 @@ export function createApp(store: DemoStore = createDemoStore()) {
         EventModel.find(user.role === 'admin' ? {} : { status: 'published' }).sort({ startsAt: 1 }).lean(),
         NotificationModel.find({ userId: user.id }).sort({ createdAt: -1 }).lean(),
       ]);
+      const hiddenIds = await hiddenEventUserIds(user, allEvents as Event[]);
 
       return res.json({
         currentUser: sanitizeUser(user),
         users: (allApprovedUsers as unknown as User[]).map((target) => directoryUser(target, user)),
         posts: allPosts,
-        events: (allEvents as Event[]).map(publicEvent),
+        events: (allEvents as Event[]).map((event) => publicEvent(event, hiddenIds)),
         notifications: userNotifications,
       });
     }
 
+    const visibleEvents = store.events.filter((event) => user.role === 'admin' || event.status === 'published');
+    const hiddenIds = await hiddenEventUserIds(user, visibleEvents);
     return res.json({
       currentUser: sanitizeUser(user),
       users: store.users.filter((item) => item.status === 'approved').map((target) => directoryUser(target, user)),
       posts: [...store.posts].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-      events: store.events.filter((event) => user.role === 'admin' || event.status === 'published').sort((a, b) => a.startsAt.localeCompare(b.startsAt)).map(publicEvent),
+      events: visibleEvents.sort((a, b) => a.startsAt.localeCompare(b.startsAt)).map((event) => publicEvent(event, hiddenIds)),
       notifications: store.notifications.filter((item) => item.userId === user.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     });
   });
@@ -405,9 +434,12 @@ export function createApp(store: DemoStore = createDemoStore()) {
     if (!user) return;
     if (isMongoActive()) {
       const events = await EventModel.find(user.role === 'admin' ? {} : { status: 'published' }).sort({ startsAt: 1 }).lean();
-      return res.json({ events: (events as Event[]).map(publicEvent) });
+      const hiddenIds = await hiddenEventUserIds(user, events as Event[]);
+      return res.json({ events: (events as Event[]).map((event) => publicEvent(event, hiddenIds)) });
     }
-    res.json({ events: store.events.filter((event) => user.role === 'admin' || event.status === 'published').sort((a, b) => a.startsAt.localeCompare(b.startsAt)).map(publicEvent) });
+    const events = store.events.filter((event) => user.role === 'admin' || event.status === 'published').sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+    const hiddenIds = await hiddenEventUserIds(user, events);
+    res.json({ events: events.map((event) => publicEvent(event, hiddenIds)) });
   });
 
   app.get('/api/v2/notifications', async (req, res) => {
@@ -486,7 +518,7 @@ export function createApp(store: DemoStore = createDemoStore()) {
 
       await event.save();
       await adminRoutes.syncRsvp(event as Event);
-      return res.json({ event: publicEvent(event as Event) });
+      return res.json({ event: publicEvent(event as Event, await hiddenEventUserIds(user, [event as Event])) });
     }
 
     const event = store.events.find((item) => item.id === req.params.id && item.status === 'published');
@@ -500,7 +532,7 @@ export function createApp(store: DemoStore = createDemoStore()) {
     if (response === 'going') event.goingUserIds.push(user.id);
     else event.noUserIds.push(user.id);
     await adminRoutes.syncRsvp(event);
-    return res.json({ event: publicEvent(event) });
+    return res.json({ event: publicEvent(event, await hiddenEventUserIds(user, [event])) });
   });
 
   app.post('/api/v2/users', async (req, res) => {

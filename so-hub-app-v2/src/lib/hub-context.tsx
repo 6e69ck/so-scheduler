@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { safeStorage } from './storage';
-import { API_URL, type ActiveShow, type Bootstrap, type Event, type EventDetails, type Invoice, type Post, type PostAttachment, type Show, type Transaction } from './data';
+import { API_URL, type ActiveShow, type Bootstrap, type CreateEventInput, type Event, type EventDetails, type Invoice, type MemberProfile, type Post, type PostAttachment, type Show, type Transaction } from './data';
 import { ApiClient } from './api-client';
 import { HubSession, type NewPost, type Registration } from './session';
 import { AuthModal } from '../components/auth-modal';
@@ -16,6 +16,7 @@ type HubContextValue = Bootstrap & {
   rsvp: (eventId: string, response: 'going' | 'no') => Promise<void>;
   createPost: (params: NewPost) => Promise<void>;
   postDetails: (postId: string) => Promise<Post>;
+  memberProfile: (memberId: string) => Promise<MemberProfile>;
   updatePost: (postId: string, patch: Pick<Post, 'title' | 'description' | 'body'> & { attachments?: PostAttachment[] }) => Promise<Post>;
   updateProfile: (patch: Pick<Bootstrap['currentUser'], 'displayName' | 'fullName' | 'description' | 'birthdate' | 'gender' | 'phone' | 'pfp'>) => Promise<Bootstrap['currentUser']>;
   getActiveShow: () => Promise<ActiveShow | null>;
@@ -25,7 +26,7 @@ type HubContextValue = Bootstrap & {
   registerPushToken: (token: string, platform: 'ios' | 'android') => Promise<void>;
   removePushToken: (token: string) => Promise<void>;
   eventDetails: (eventId: string) => Promise<EventDetails>;
-  createEvent: (params: Pick<Event, 'title' | 'description' | 'startsAt' | 'endsAt' | 'location' | 'capacity'>) => Promise<Event>;
+  createEvent: (params: CreateEventInput) => Promise<Event>;
   updateEvent: (eventId: string, patch: Partial<Event>) => Promise<Event>;
   deleteEvent: (eventId: string) => Promise<void>;
   updateShow: (showId: string, patch: Partial<Show>) => Promise<Show>;
@@ -47,7 +48,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
       ...state.data, mode: 'api', token: state.token, isAuthenticated: true,
       login: session.login, register: session.register, logout: session.logout,
       promptAuth: () => { void session.logout(); }, rsvp: session.rsvp, createPost: session.createPost,
-      postDetails: session.postDetails, updatePost: session.updatePost, updateProfile: session.updateProfile,
+      postDetails: session.postDetails, memberProfile: session.memberProfile, updatePost: session.updatePost, updateProfile: session.updateProfile,
       getActiveShow: session.getActiveShow, listShows: session.listShows, refresh: session.refresh, markNotificationRead: session.markNotificationRead,
       registerPushToken: session.registerPushToken, removePushToken: session.removePushToken,
       eventDetails: session.eventDetails, createEvent: session.createEvent, updateEvent: session.updateEvent,

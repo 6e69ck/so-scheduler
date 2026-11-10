@@ -31,16 +31,16 @@ export function CreateEventModal({ visible, onClose, onSubmit }: { visible: bool
       await onSubmit({ title: title.trim(), description: description.trim(), startsAt, endsAt, location: location.trim(), capacity: count }, publishToFeed);
       setTitle(''); setDescription(''); setLocation(''); setDate(''); setStart('14:00'); setEnd('17:00'); setCapacity(''); setPublishToFeed(false);
       onClose();
-    } catch (caught) { setError(caught instanceof Error ? caught.message : 'Could not create event.'); }
+    } catch (caught) { setError(caught instanceof Error ? caught.message : 'Could not create show.'); }
     finally { setBusy(false); }
   }
 
   return <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}><KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={styles.header}><Text style={styles.headerTitle}>New event</Text><Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.close}><VectorIcon name="close" color={colors.text} /></Pressable></View>
+      <View style={styles.header}><Text style={styles.headerTitle}>New show</Text><Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.close}><VectorIcon name="close" color={colors.text} /></Pressable></View>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-        <Text style={styles.helper}>An Event can appear in Events without a Home post. Times are Toronto local time.</Text>
-        <Field label="Event title *" value={title} onChangeText={setTitle} placeholder="Harbourfront Festival" />
+        <Text style={styles.helper}>A show can appear in Shows without a Home post. Times are Toronto local time.</Text>
+        <Field label="Show title *" value={title} onChangeText={setTitle} placeholder="Harbourfront Festival" />
         <Field label="Description" value={description} onChangeText={setDescription} placeholder="What should members know?" multiline />
         <Field label="Location *" value={location} onChangeText={setLocation} placeholder="Venue or address" />
         <MaterialDateField label="Date *" value={date} onChange={setDate} />
@@ -48,7 +48,7 @@ export function CreateEventModal({ visible, onClose, onSubmit }: { visible: bool
         <Field label="Capacity (optional)" value={capacity} onChangeText={setCapacity} placeholder="Unlimited" keyboardType="numeric" />
         <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: publishToFeed }} onPress={() => setPublishToFeed(!publishToFeed)} style={styles.checkboxRow}><View style={[styles.checkbox, publishToFeed && styles.checked]}>{publishToFeed ? <VectorIcon name="check" color={colors.accentInk} size={14} /> : null}</View><Text style={styles.checkboxLabel}>Also publish a post on Home</Text></Pressable>
         {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-        <Pressable accessibilityRole="button" disabled={busy} onPress={() => { void save(); }} style={[styles.save, busy && styles.disabled]}><Text style={styles.saveText}>{busy ? 'Creating…' : 'Create event'}</Text></Pressable>
+        <Pressable accessibilityRole="button" disabled={busy} onPress={() => { void save(); }} style={[styles.save, busy && styles.disabled]}><Text style={styles.saveText}>{busy ? 'Creating…' : 'Create show'}</Text></Pressable>
       </ScrollView>
     </KeyboardAvoidingView></SafeAreaView>
   </Modal>;

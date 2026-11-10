@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { EventDetails, Show, Transaction } from '../lib/data';
-import { API_URL } from '../lib/data';
 import { useHub } from '../lib/hub-context';
 import { colors } from './theme';
 import { parseTorontoDateTime, parseTorontoInput, torontoInput } from '../lib/date-time';
@@ -189,7 +188,7 @@ export function AdminEventPanel({ detail, onSaved, onDelete }: { detail: EventDe
   }
   function invoiceUrl(hash: string) {
     const adminOrigin = process.env.EXPO_PUBLIC_ADMIN_URL?.replace(/\/$/, '');
-    return adminOrigin ? `${adminOrigin}/en/inv/${encodeURIComponent(hash)}` : `${API_URL}/api/v2/invoices/public/${encodeURIComponent(hash)}/view`;
+    return `${adminOrigin || 'https://admin.thesoaringeagles.ca'}/en/inv/${encodeURIComponent(hash)}`;
   }
   async function customInvoice() {
     const lines = customItems.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
@@ -267,13 +266,13 @@ export function AdminEventPanel({ detail, onSaved, onDelete }: { detail: EventDe
         </DisclosureSection>
         <Text style={styles.sectionTitle}>Hub visibility</Text>
         <Selector label="Show announcement on the Hub" value={form.isPublished ? 'Published' : 'Not published'} values={['Not published', 'Published']} onChange={(value) => setForm((prev) => ({ ...prev, isPublished: value === 'Published', publishedAt: value === 'Published' ? new Date().toISOString() : null }))} />
-        <Selector label="Event visibility" value={linkedVisibility} values={['draft', 'published']} onChange={setLinkedVisibility} />
+        <Selector label="Show visibility" value={linkedVisibility} values={['draft', 'published']} onChange={setLinkedVisibility} />
       </> : <>
-        <Text style={styles.subheading}>Standalone event</Text>
-        <TextField label="Event title" value={standalone.title} onChangeText={(value) => setStandalone((prev) => ({ ...prev, title: value }))} />
+        <Text style={styles.subheading}>Standalone show</Text>
+        <TextField label="Show title" value={standalone.title} onChangeText={(value) => setStandalone((prev) => ({ ...prev, title: value }))} />
         <TextField label="Description" value={standalone.description} onChangeText={(value) => setStandalone((prev) => ({ ...prev, description: value }))} multiline />
         <DisclosureSection title="Date / Time">
-          <MaterialDateField label="Event date" value={standalone.startsAt.slice(0, 10)} onChange={(value) => setStandalone((prev) => ({ ...prev, startsAt: `${value} ${prev.startsAt.slice(11, 16)}`, endsAt: `${value} ${prev.endsAt.slice(11, 16)}` }))} />
+          <MaterialDateField label="Show date" value={standalone.startsAt.slice(0, 10)} onChange={(value) => setStandalone((prev) => ({ ...prev, startsAt: `${value} ${prev.startsAt.slice(11, 16)}`, endsAt: `${value} ${prev.endsAt.slice(11, 16)}` }))} />
           <View style={styles.row}><MaterialTimeField label="Start time" value={standalone.startsAt.slice(11, 16)} dateValue={standalone.startsAt.slice(0, 10)} onChange={(time) => setStandalone((prev) => ({ ...prev, startsAt: `${prev.startsAt.slice(0, 10)} ${time}` }))} /><MaterialTimeField label="End time" value={standalone.endsAt.slice(11, 16)} dateValue={standalone.endsAt.slice(0, 10)} onChange={(time) => setStandalone((prev) => ({ ...prev, endsAt: `${prev.endsAt.slice(0, 10)} ${time}` }))} /></View>
         </DisclosureSection>
         <TextField label="Location" value={standalone.location} onChangeText={(value) => setStandalone((prev) => ({ ...prev, location: value }))} />
@@ -282,27 +281,38 @@ export function AdminEventPanel({ detail, onSaved, onDelete }: { detail: EventDe
       </>}
       <Button label={busy ? 'Saving…' : 'Save changes'} disabled={busy} onPress={() => { void save(); }} />
     </View> : <>
-      <Text style={styles.summary}>Source: {show ? `Scheduling show ${show.eventNumber ?? ''}` : 'Standalone event'} · {event.status}</Text>
-      {show ? <><Text style={styles.summary}>Client: {field(show, 'clientName') || '—'} · {field(show, 'companyName') || '—'}</Text><Text style={styles.summary}>Billing: {field(show, 'billingName') || '—'} · {field(show, 'billingPhone') || '—'}</Text><Text style={styles.summary}>Base ${basePrice.toFixed(2)} · Surcharges ${surchargeTotal.toFixed(2)}</Text><Text style={styles.summary}>Paid ${paidBalance.toFixed(2)} · Remaining ${remaining.toFixed(2)} · {show.status}</Text></> : null}
+      <Text style={styles.summary}>Source: {show ? `Scheduling show ${show.eventNumber ?? ''}` : 'Standalone show'} · {event.status}</Text>
+      {show ? <><Text style={styles.summary}>Client: {field(show, 'clientName') || '—'} · {field(show, 'companyName') || '—'}</Text><Text style={styles.summary}>Billing: {field(show, 'billingName') || '—'} · {field(show, 'billingPhone') || '—'}</Text></> : null}
     </>}
     <Button label={busy ? 'Working…' : 'Publish event to Home'} disabled={busy} onPress={() => { void publishToHome(); }} />
     {show ? <View style={styles.finance}>
-      <Text style={styles.subheading}>Financials</Text>
-      <Text style={styles.summary}>Transactions: {detail.admin?.transactions.length ?? 0} · Invoices: {detail.admin?.invoices.length ?? 0}</Text>
+      <DisclosureSection title={`Financials · ${detail.admin?.transactions.length ?? 0} transactions · ${detail.admin?.invoices.length ?? 0} invoices`}>
+      <Text style={styles.summary}>Base ${basePrice.toFixed(2)} · Surcharges ${surchargeTotal.toFixed(2)}</Text>
+      <Text style={styles.summary}>Paid ${paidBalance.toFixed(2)} · Remaining ${remaining.toFixed(2)} · {show.status}</Text>
+      <DisclosureSection title="Transactions">
       {(detail.admin?.transactions || []).map((item) => <TransactionEditor key={String(item._id)} item={item} onSaved={onSaved} />)}
+      </DisclosureSection>
+      <DisclosureSection title="Invoices">
       {(detail.admin?.invoices || []).map((item) => <View key={String(item._id)} style={styles.recordBox}><Text style={styles.record}>Invoice {item.shortHash || String(item._id).slice(-6)} · {item.type}</Text>{item.hash ? <View style={styles.row}><View style={styles.half}><Button label="Open" onPress={() => { void Linking.openURL(invoiceUrl(item.hash!)).catch(() => setError('Could not open invoice.')); }} /></View><View style={styles.half}><Button label="Share" onPress={() => { void Share.share({ message: invoiceUrl(item.hash!) }).catch(() => setError('Could not share invoice.')); }} /></View></View> : null}</View>)}
-      <TextField label="New transaction amount" value={amount} onChangeText={setAmount} />
+      {!detail.admin?.invoices.length ? <Text style={styles.summary}>No invoices yet.</Text> : null}
+      </DisclosureSection>
+      <DisclosureSection title="Add transaction">
+      <TextField label="Amount" value={amount} onChangeText={setAmount} />
       <Selector label="Type" value={transactionType} values={['cash', 'cheque', 'e-transfer', 'credit']} onChange={setTransactionType} />
       <Selector label="Category" value={transactionCategory} values={['revenue', 'reimbursement']} onChange={setTransactionCategory} />
       <Selector label="Account" value={transactionAccount} values={['Bank', 'Member Reimbursements', 'Fees', 'Tips']} onChange={setTransactionAccount} />
       <Selector label="Intent" value={transactionIntent} values={['payment', 'tip', 'fee', 'reimbursement']} onChange={setTransactionIntent} />
       <TextField label="Notes" value={transactionNotes} onChangeText={setTransactionNotes} multiline />
       <Button label="Add transaction" disabled={busy || !amount.trim() || !Number.isFinite(Number(amount))} onPress={() => { void act(async () => { await createTransaction({ amount: Number(amount), type: transactionType, category: transactionCategory, account: transactionAccount, intent: transactionIntent, date: new Date().toISOString(), notes: transactionNotes, receiptUrl: '', eventId: event.id }); setAmount(''); setTransactionNotes(''); }, 'Transaction added.'); }} />
+      </DisclosureSection>
+      <DisclosureSection title="Create invoice">
       <View style={styles.row}><View style={styles.half}><Button label="Deposit invoice" disabled={busy} onPress={() => { void act(() => createInvoice({ eventId: event.id, type: 'deposit' }), 'Deposit invoice created.'); }} /></View><View style={styles.half}><Button label="Balance invoice" disabled={busy} onPress={() => { void act(() => createInvoice({ eventId: event.id, type: 'remaining' }), 'Balance invoice created.'); }} /></View></View>
       <TextField label="Custom invoice lines (Description | Amount, one per line)" value={customItems} onChangeText={setCustomItems} multiline />
       <Button label="Create custom invoice" disabled={busy} onPress={() => { void customInvoice(); }} />
+      </DisclosureSection>
+      </DisclosureSection>
     </View> : null}
-    <Button label="Delete event" danger disabled={busy} onPress={onDelete} />
+    <Button label="Remove Hub show" danger disabled={busy} onPress={onDelete} />
   </View>;
 }
 

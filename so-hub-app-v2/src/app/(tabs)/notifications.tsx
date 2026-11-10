@@ -4,6 +4,7 @@ import { router, useFocusEffect, type Href } from 'expo-router';
 import { Screen } from '../../components/ui';
 import { colors } from '../../components/theme';
 import { useHub } from '../../lib/hub-context';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 export default function NotificationsScreen() {
   const { notifications, refresh, markNotificationRead } = useHub();
@@ -30,7 +31,20 @@ export default function NotificationsScreen() {
         {!item.readAt ? <Text style={[styles.unread, isHigh ? styles.typeHighPriority : isEvent ? styles.typeEvent : styles.unreadNormal]}>Unread</Text> : null}
       </Pressable>;
     })}
-    {!sorted.length ? <Text style={styles.body}>No notifications.</Text> : null}
+    {!sorted.length ? <View style={styles.emptyState}>
+      <Svg width={124} height={124} viewBox="0 0 124 124" accessibilityElementsHidden>
+        <Path d="M62 18c-17 0-30 14-30 33v12c0 8-4 14-10 19h80c-6-5-10-11-10-19V51c0-19-13-33-30-33Z" fill={colors.panelAlt} stroke={colors.accent} strokeWidth={3} strokeLinejoin="round" />
+        <Path d="M39 73c5 11 13 17 23 17s18-6 23-17" fill="none" stroke={colors.accent} strokeWidth={3} strokeLinecap="round" />
+        <Circle cx={51} cy={52} r={9} fill={colors.background} stroke={colors.accent} strokeWidth={3} />
+        <Circle cx={73} cy={52} r={9} fill={colors.background} stroke={colors.accent} strokeWidth={3} />
+        <Circle cx={51} cy={52} r={3} fill={colors.accent} /><Circle cx={73} cy={52} r={3} fill={colors.accent} />
+        <Path d="m57 63 5-5 5 5-5 4-5-4Z" fill={colors.danger} />
+        <Circle cx={91} cy={91} r={17} fill={colors.background} stroke={colors.accent} strokeWidth={4} />
+        <Path d="m103 103 11 11" stroke={colors.accent} strokeWidth={5} strokeLinecap="round" />
+      </Svg>
+      <Text style={styles.emptyTitle}>Nothing to see here</Text>
+      <Text style={styles.emptyCopy}>Our owl can’t find any notifications right now.</Text>
+    </View> : null}
   </Screen>;
 }
 
@@ -46,6 +60,9 @@ const styles = StyleSheet.create({
   date: { color: colors.muted, fontSize: 12 },
   title: { color: colors.text, fontSize: 15, fontWeight: '600' },
   body: { color: colors.muted, fontSize: 14, lineHeight: 20, marginTop: 4 },
+  emptyState: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, paddingVertical: 52, minHeight: 300 },
+  emptyTitle: { color: colors.text, fontSize: 17, fontWeight: '600', marginTop: 12 },
+  emptyCopy: { color: colors.muted, fontSize: 14, textAlign: 'center', lineHeight: 20, marginTop: 5 },
   unread: { fontSize: 12, marginTop: 6, fontWeight: '500' },
   unreadNormal: { color: colors.muted },
 });

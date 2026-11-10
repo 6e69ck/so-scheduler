@@ -1,4 +1,4 @@
-import type { ActiveShow, Bootstrap, Event, EventDetails, Invoice, Notification as HubNotification, Post, PostAttachment, Show, Transaction, User } from './data';
+import type { ActiveShow, Bootstrap, CreateEventInput, Event, EventDetails, Invoice, MemberProfile, Notification as HubNotification, Post, PostAttachment, Show, Transaction, User } from './data';
 import { ApiClient, ApiError } from './api-client';
 
 export const TOKEN_KEY = 'so_hub_token';
@@ -103,6 +103,7 @@ export class HubSession {
     this.update({ ...this.state, data: { ...this.state.data, posts: [result.post, ...this.state.data.posts], events: result.event ? [result.event, ...this.state.data.events] : this.state.data.events } });
   };
   postDetails = async (postId: string) => (await this.authorized<{ post: Post }>(`/posts/${encodeURIComponent(postId)}`, 'GET')).result.post;
+  memberProfile = async (memberId: string) => (await this.authorized<{ user: MemberProfile }>(`/users/${encodeURIComponent(memberId)}/profile`, 'GET')).result.user;
   updatePost = async (postId: string, patch: Pick<Post, 'title' | 'description' | 'body'> & { attachments?: PostAttachment[] }) => {
     const { result, revision } = await this.authorized<{ post: Post }>(`/posts/${encodeURIComponent(postId)}`, 'PATCH', patch);
     if (revision === this.revision && this.state.status === 'authenticated') this.update({ ...this.state, data: { ...this.state.data, posts: this.state.data.posts.map((item) => item.id === postId ? result.post : item) } });
@@ -141,7 +142,7 @@ export class HubSession {
     }
   }
   eventDetails = async (eventId: string) => (await this.authorized<EventDetails>(`/events/${encodeURIComponent(eventId)}`, 'GET')).result;
-  createEvent = async (params: Pick<Event, 'title' | 'description' | 'startsAt' | 'endsAt' | 'location' | 'capacity'>) => {
+  createEvent = async (params: CreateEventInput) => {
     const { result, revision } = await this.authorized<{ event: Event }>('/events', 'POST', params);
     if (revision === this.revision && this.state.status === 'authenticated') this.update({ ...this.state, data: { ...this.state.data, events: [result.event, ...this.state.data.events] } });
     return result.event;

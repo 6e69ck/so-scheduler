@@ -22,21 +22,27 @@ export function EventCard({ event }: { event: Event }) {
   const { currentUser, rsvp } = useHub();
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
+  const [optimisticResponse, setOptimisticResponse] = React.useState<'going' | 'no' | null | undefined>(undefined);
   const date = formatEventDate(event.startsAt);
-  const response = event.goingUserIds.includes(currentUser.id) ? 'going' : event.noUserIds.includes(currentUser.id) ? 'no' : null;
+  const serverResponse = event.goingUserIds.includes(currentUser.id) ? 'going' : event.noUserIds.includes(currentUser.id) ? 'no' : null;
+  const response = optimisticResponse === undefined ? serverResponse : optimisticResponse;
+  const goingCount = event.goingUserIds.length + (serverResponse === 'going' && response !== 'going' ? -1 : serverResponse !== 'going' && response === 'going' ? 1 : 0);
+  React.useEffect(() => { setOptimisticResponse(undefined); }, [serverResponse]);
   async function choose(next: 'going' | 'no') {
-    setBusy(true); setError('');
-    try { await rsvp(event.id, next); } catch { setError('Could not save your response. Please try again.'); }
+    const previous = response;
+    setOptimisticResponse(next); setBusy(true); setError('');
+    try { await rsvp(event.id, next); }
+    catch { setOptimisticResponse(previous); setError('Could not save response. Reverted.'); setTimeout(() => setError(''), 2800); }
     finally { setBusy(false); }
   }
   return <View style={styles.eventCard}>
     <Pressable accessibilityRole="button" accessibilityLabel={`View details for ${event.title}`} onPress={() => router.push(`/event/${event.id}` as Href)}>
-      <View style={styles.eventTop}><View><Text style={styles.eventMonth}>{date.month}</Text><Text style={styles.eventDay}>{date.day}</Text></View><View style={styles.eventCount}><Text style={styles.goingCountText}>{event.goingUserIds.length} going</Text><VectorIcon name="next" color={colors.muted} size={13} /></View></View>
+      <View style={styles.eventTop}><View><Text style={styles.eventMonth}>{date.month}</Text><Text style={styles.eventDay}>{date.day}</Text></View><View style={styles.eventCount}><Text style={styles.goingCountText}>{goingCount} going</Text><VectorIcon name="next" color={colors.muted} size={13} /></View></View>
       <View style={styles.quoteBlock}><Text style={styles.eventTitle}>{event.title}</Text><Text style={styles.eventMeta}>{date.weekday} · {formatTime(event.startsAt)} – {formatTime(event.endsAt)}</Text><Text style={styles.eventMeta}>{event.location}</Text></View>
     </Pressable>
     <View style={styles.eventActions}>
       <Pressable accessibilityRole="button" disabled={busy} onPress={() => choose('going')} style={[styles.action, response === 'going' ? styles.actionSelected : styles.actionOutline]}><Text style={[styles.actionText, response === 'going' ? styles.actionTextSelected : null]}>Going</Text></Pressable>
-      <Pressable accessibilityRole="button" disabled={busy} onPress={() => choose('no')} style={[styles.action, response === 'no' ? styles.actionNoSelected : styles.actionOutline]}><Text style={styles.actionText}>No</Text></Pressable>
+      <Pressable accessibilityRole="button" disabled={busy} onPress={() => choose('no')} style={[styles.action, response === 'no' ? styles.actionNoSelected : styles.actionOutline]}><Text style={[styles.actionText, response === 'no' && styles.actionTextSelected]}>No</Text></Pressable>
     </View>
     {error ? <Text style={styles.error}>{error}</Text> : null}
   </View>;
@@ -59,7 +65,7 @@ export function PostCard({ post }: { post: Post }) {
           <Rect width="100%" height="100%" fill={`url(#post-fade-${post.id})`} />
         </Svg>
       </View>}
-      {event ? <View style={styles.postEvent}><Text style={styles.postEventText}>Event · {new Date(event.startsAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })} · {event.location}</Text></View> : null}
+      {event ? <View style={styles.postEvent}><Text style={styles.postEventText}>Show · {new Date(event.startsAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })} · {event.location}</Text></View> : null}
       <View style={styles.postFooter}><View style={styles.smallAvatar}><Text style={styles.smallAvatarText}>{author?.displayName.slice(0, 1) ?? 'S'}</Text></View><Text style={styles.postAuthor}>Posted by {author?.displayName ?? 'Soaring Eagles'}</Text></View>
       {editedAt ? <Text style={styles.postEdited}>Edited at {editedAt}{post.editedBy !== post.authorId ? ` by @${post.editedByUsername || 'admin'}` : ''}</Text> : null}
     </Pressable>
@@ -90,7 +96,7 @@ export const styles = StyleSheet.create({
   action: { borderRadius: 4, minHeight: 44, justifyContent: 'center', flex: 1, alignItems: 'center' },
   actionOutline: { borderWidth: 1, borderColor: colors.line },
   actionSelected: { backgroundColor: colors.accent },
-  actionNoSelected: { backgroundColor: colors.panelAlt },
+  actionNoSelected: { backgroundColor: colors.danger, borderColor: colors.danger },
   actionText: { color: colors.text, fontWeight: '600', fontSize: 14 },
   actionTextSelected: { color: colors.accentInk },
   error: { color: colors.danger, fontSize: 12, marginTop: 8 },

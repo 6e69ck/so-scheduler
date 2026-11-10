@@ -8,7 +8,7 @@ export default function TabLayout() {
   const insets = useSafeAreaInsets();
   return <Tabs screenOptions={({ route }) => ({
     headerShown: true,
-    header: () => <TopBar title={route.name === 'index' ? 'Team Hub' : route.name === 'notifications' ? 'Notifications' : 'Events'} profile={route.name === 'index'} />,
+    header: () => <TopBar title={route.name === 'index' ? 'Team Hub' : route.name === 'notifications' ? 'Notifications' : 'Shows'} profile={route.name === 'index'} />,
     tabBarActiveTintColor: colors.accent,
     tabBarInactiveTintColor: colors.muted,
     tabBarStyle: { backgroundColor: colors.panel, borderTopColor: colors.line, height: 52 + Math.max(insets.bottom, 8), paddingTop: 5, paddingBottom: Math.max(insets.bottom, 8) },
@@ -17,6 +17,6 @@ export default function TabLayout() {
   })}>
     <Tabs.Screen name="index" options={{ title: 'Home' }} />
     <Tabs.Screen name="notifications" options={{ title: 'Notifications' }} />
-    <Tabs.Screen name="events" options={{ title: 'Events' }} />
+    <Tabs.Screen name="events" options={{ title: 'Shows' }} />
   </Tabs>;
 }

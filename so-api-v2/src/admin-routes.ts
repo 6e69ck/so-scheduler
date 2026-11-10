@@ -11,16 +11,17 @@ const mongoId = (id: string) => Types.ObjectId.isValid(id) ? new Types.ObjectId(
 const iso = (value: unknown) => (typeof value === 'string' || value instanceof Date) && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toISOString() : null;
 const hexId = () => randomBytes(4).toString('hex');
 
-export function publicEvent(event: Event): Event {
+export function publicEvent(event: Event, hiddenUserIds: Set<string> = new Set()): Event {
+  const visibleResponses = (ids: string[], group: string) => ids.map((id, index) => hiddenUserIds.has(id) ? `legacy:${group}:${index}` : id);
   return {
     id: event.id, title: event.title, description: event.description,
     startsAt: event.startsAt, endsAt: event.endsAt, location: event.location,
-    capacity: event.capacity, goingUserIds: event.goingUserIds || [], noUserIds: event.noUserIds || [],
+    capacity: event.capacity, goingUserIds: visibleResponses(event.goingUserIds || [], 'going'), noUserIds: visibleResponses(event.noUserIds || [], 'no'),
     ...(event.sourceShowId ? { sourceShowId: event.sourceShowId } : {}), status: event.status,
   };
 }
 
-const publicUser = (user: User) => ({ id: user.id, displayName: user.displayName, pfp: user.pfp });
+const publicUser = (user: User) => ({ id: user.id, displayName: user.displayName });
 const torontoParts = (value: string) => {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -248,12 +249,24 @@ export function registerAdminRoutes(app: Express, context: {
     const users = isMongoActive()
       ? await UserModel.find({ $or: [{ status: 'approved' }, { id: { $in: rosterIds } }] }).lean() as User[]
       : store.users.filter((item) => item.status === 'approved' || rosterIds.includes(item.id));
+    const member = (id: string, index: number) => {
+      const profile = users.find((item) => item.id === id);
+      if (!profile || (profile.status !== 'approved' && user.role !== 'admin')) {
+        const legacyLabel = /^[a-f0-9]{8}$/i.test(id) ? 'N/A' : id;
+        return { id: `legacy:${index}`, username: '', displayName: profile ? 'N/A' : legacyLabel, pfp: null, isRegistered: false };
+      }
+      return { ...publicUser(profile), isRegistered: true };
+    };
     const roster = {
-      going: users.filter((item) => event.goingUserIds.includes(item.id)).map(publicUser),
-      notGoing: users.filter((item) => event.noUserIds.includes(item.id)).map(publicUser),
+      going: event.goingUserIds.map(member),
+      notGoing: event.noUserIds.map(member),
       pending: users.filter((item) => item.status === 'approved' && !event.goingUserIds.includes(item.id) && !event.noUserIds.includes(item.id)).map(publicUser),
     };
-    if (user.role !== 'admin') return res.json({ event: publicEvent(event), roster });
+    const hiddenUserIds = user.role === 'admin' ? new Set<string>() : new Set(users.filter((item) => item.status !== 'approved').map((item) => item.id));
+    if (user.role !== 'admin') {
+      for (const id of rosterIds) if (/^[a-f0-9]{8}$/i.test(id) && !users.some((item) => item.id === id)) hiddenUserIds.add(id);
+    }
+    if (user.role !== 'admin') return res.json({ event: publicEvent(event, hiddenUserIds), roster });
     const show = event.sourceShowId ? await getShow(event.sourceShowId) : null;
     const finance = await linkedFinancials(event);
     return res.json({ event: publicEvent(event), roster, admin: { show, ...finance } });

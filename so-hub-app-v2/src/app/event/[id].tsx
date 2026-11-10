@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { colors } from '../../components/theme';
 import { useHub } from '../../lib/hub-context';
 import type { EventDetails, RosterMember } from '../../lib/data';
@@ -11,7 +11,7 @@ function MemberList({ title, members, collapsed = false }: { title: string; memb
   const [open, setOpen] = useState(!collapsed);
   return <View style={styles.memberGroup}>
     <Pressable accessibilityRole="button" accessibilityLabel={`${open ? 'Hide' : 'Show'} ${title.toLowerCase()}`} accessibilityState={{ expanded: open }} onPress={() => setOpen((value) => !value)} style={styles.memberHeading}><Text style={styles.memberHeadingText}>{title} · {members.length}</Text><VectorIcon name={open ? 'up' : 'down'} color={colors.accent} /></Pressable>
-    {open ? members.length ? members.map((member) => <View key={member.id} style={styles.memberRow}><View style={styles.memberAvatar}><Text style={styles.memberInitial}>{member.displayName.slice(0, 1)}</Text></View><Text style={styles.memberName}>{member.displayName}</Text></View>) : <Text style={styles.empty}>No members yet.</Text> : null}
+    {open ? members.length ? members.map((member) => <Pressable key={member.id} accessibilityRole="button" accessibilityLabel={`View ${member.displayName} profile`} onPress={() => router.push({ pathname: '/member/[id]', params: { id: member.id, name: member.displayName, username: member.username, isRegistered: String(member.isRegistered !== false) } } as Href)} style={styles.memberRow}><View style={styles.memberAvatar}><Text style={styles.memberInitial}>{member.displayName.slice(0, 1).toUpperCase()}</Text></View><Text style={styles.memberName}>{member.displayName}</Text><Text style={styles.profileLink}>Profile</Text></Pressable>) : <Text style={styles.empty}>No members yet.</Text> : null}
   </View>;
 }
 
@@ -21,6 +21,7 @@ export default function EventDetailsScreen() {
   const [detail, setDetail] = useState<EventDetails | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [optimisticResponse, setOptimisticResponse] = useState<'going' | 'no' | null | undefined>(undefined);
   const requestSerial = useRef(0);
   const eventId = Array.isArray(id) ? id[0] : id;
 
@@ -34,13 +35,14 @@ export default function EventDetailsScreen() {
 
   async function respond(response: 'going' | 'no') {
     if (!eventId) return;
-    setBusy(true); setError('');
+    const previous = detail ? (detail.event.goingUserIds.includes(currentUser.id) ? 'going' : detail.event.noUserIds.includes(currentUser.id) ? 'no' : null) : null;
+    setOptimisticResponse(response); setBusy(true); setError('');
     try { await rsvp(eventId, response); await reload(); }
-    catch (caught) { setError(caught instanceof Error ? caught.message : 'Could not save response.'); }
+    catch { setOptimisticResponse(previous); setError('Could not save response. Reverted.'); setTimeout(() => setError(''), 2800); }
     finally { setBusy(false); }
   }
   function confirmDelete() {
-    Alert.alert('Delete event?', 'This removes the event and its RSVPs.', [
+    Alert.alert('Remove Hub show?', 'This removes the Hub show and its RSVPs. The scheduling record stays in the admin terminal.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: () => { if (eventId) void deleteEvent(eventId).then(() => router.back()).catch((caught) => setError(caught instanceof Error ? caught.message : 'Could not delete event.')); } },
     ]);
@@ -49,7 +51,9 @@ export default function EventDetailsScreen() {
   if (!detail && !error) return <View style={styles.center}><ActivityIndicator color={colors.accent} /></View>;
   if (!detail) return <View style={styles.center}><Text style={styles.error}>{error}</Text><Pressable onPress={() => { void reload(); }} style={styles.button}><Text style={styles.buttonText}>Retry</Text></Pressable></View>;
   const event = detail.event;
-  const response = event.goingUserIds.includes(currentUser.id) ? 'going' : event.noUserIds.includes(currentUser.id) ? 'no' : null;
+  const serverResponse = event.goingUserIds.includes(currentUser.id) ? 'going' : event.noUserIds.includes(currentUser.id) ? 'no' : null;
+  const response = optimisticResponse === undefined ? serverResponse : optimisticResponse;
+  const goingCount = event.goingUserIds.length + (serverResponse === 'going' && response !== 'going' ? -1 : serverResponse !== 'going' && response === 'going' ? 1 : 0);
   const starts = new Date(event.startsAt), ends = new Date(event.endsAt);
   return <ScrollView style={styles.screen} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
     <Text style={styles.title}>{event.title}</Text>
@@ -59,8 +63,8 @@ export default function EventDetailsScreen() {
       <View style={styles.divider} /><Text style={styles.metaLabel}>WHERE</Text><Text style={styles.metaValue}>{event.location}</Text>
     </View>
     {event.description ? <Text style={styles.description}>{event.description}</Text> : null}
-    <View style={styles.responseHeader}><Text style={styles.count}>{event.goingUserIds.length}{event.capacity ? ` / ${event.capacity}` : ''} going</Text></View>
-    <View style={styles.actions}><Pressable accessibilityRole="button" disabled={busy} onPress={() => { void respond('going'); }} style={[styles.choice, response === 'going' && styles.choiceActive]}><View style={styles.choiceContent}>{response === 'going' ? <VectorIcon name="check" color={colors.accentInk} size={16} /> : null}<Text style={[styles.choiceText, response === 'going' && styles.choiceTextActive]}>Going</Text></View></Pressable><Pressable accessibilityRole="button" disabled={busy} onPress={() => { void respond('no'); }} style={[styles.choice, response === 'no' && styles.choiceNo]}><Text style={styles.choiceText}>No</Text></Pressable></View>
+    <View style={styles.responseHeader}><Text style={styles.count}>{goingCount}{event.capacity ? ` / ${event.capacity}` : ''} going</Text></View>
+    <View style={styles.actions}><Pressable accessibilityRole="button" disabled={busy} onPress={() => { void respond('going'); }} style={[styles.choice, response === 'going' && styles.choiceActive]}><View style={styles.choiceContent}>{response === 'going' ? <VectorIcon name="check" color={colors.accentInk} size={16} /> : null}<Text style={[styles.choiceText, response === 'going' && styles.choiceTextActive]}>Going</Text></View></Pressable><Pressable accessibilityRole="button" disabled={busy} onPress={() => { void respond('no'); }} style={[styles.choice, response === 'no' ? styles.choiceNo : styles.choiceNoOutline]}><Text style={[styles.choiceText, response === 'no' ? styles.choiceTextActive : null]}>No</Text></Pressable></View>
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
     <MemberList title="Going" members={detail.roster.going} />
     <MemberList title="Not going" members={detail.roster.notGoing} />
@@ -74,6 +78,6 @@ const styles = StyleSheet.create({
   title: { color: colors.text, fontSize: 18, fontWeight: '600', marginBottom: 12 },
   metaCard: { backgroundColor: colors.panel, borderColor: colors.line, borderWidth: 1, borderRadius: 6, padding: 12 }, metaLabel: { color: colors.muted, fontSize: 11, fontWeight: '600', marginBottom: 5 }, metaValue: { color: colors.text, fontSize: 14, lineHeight: 20 }, divider: { height: 1, backgroundColor: colors.line, marginVertical: 12 },
   description: { color: colors.muted, fontSize: 14, lineHeight: 20, marginTop: 12 }, responseHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', marginTop: 14, marginBottom: 7 }, count: { color: colors.muted, fontSize: 12 },
-  actions: { flexDirection: 'row', gap: 8 }, choice: { flex: 1, height: 44, borderRadius: 5, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' }, choiceActive: { backgroundColor: colors.accent, borderColor: colors.accent }, choiceNo: { backgroundColor: colors.panelAlt }, choiceText: { color: colors.text, fontSize: 14, fontWeight: '600' }, choiceTextActive: { color: colors.accentInk }, error: { color: colors.danger, fontSize: 13, marginTop: 12 }, button: { backgroundColor: colors.panelAlt, paddingHorizontal: 22, paddingVertical: 11, borderRadius: 5, marginTop: 14 }, buttonText: { color: colors.text },
-  memberGroup: { borderBottomWidth: 1, borderBottomColor: colors.line }, memberHeading: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, memberHeadingText: { color: colors.text, fontSize: 14, fontWeight: '600' }, memberRow: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 6 }, memberAvatar: { height: 25, width: 25, borderRadius: 13, backgroundColor: colors.panelAlt, alignItems: 'center', justifyContent: 'center' }, memberInitial: { color: colors.accent, fontSize: 12 }, memberName: { color: colors.muted, fontSize: 13 }, empty: { color: colors.muted, fontSize: 12, paddingBottom: 12 }, choiceContent: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  actions: { flexDirection: 'row', gap: 8 }, choice: { flex: 1, height: 44, borderRadius: 5, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' }, choiceActive: { backgroundColor: colors.accent, borderColor: colors.accent }, choiceNo: { backgroundColor: colors.danger, borderColor: colors.danger }, choiceNoOutline: { borderColor: colors.line }, choiceText: { color: colors.text, fontSize: 14, fontWeight: '600' }, choiceTextActive: { color: colors.accentInk }, error: { color: colors.danger, fontSize: 13, marginTop: 12 }, button: { backgroundColor: colors.panelAlt, paddingHorizontal: 22, paddingVertical: 11, borderRadius: 5, marginTop: 14 }, buttonText: { color: colors.text },
+  memberGroup: { borderBottomWidth: 1, borderBottomColor: colors.line }, memberHeading: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, memberHeadingText: { color: colors.text, fontSize: 14, fontWeight: '600' }, memberRow: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 8 }, memberAvatar: { height: 25, width: 25, borderRadius: 13, backgroundColor: colors.panelAlt, alignItems: 'center', justifyContent: 'center' }, memberInitial: { color: colors.accent, fontSize: 12 }, memberName: { color: colors.muted, fontSize: 13, flex: 1 }, profileLink: { color: colors.accent, fontSize: 11 }, empty: { color: colors.muted, fontSize: 12, paddingBottom: 12 }, choiceContent: { flexDirection: 'row', alignItems: 'center', gap: 7 },
 });

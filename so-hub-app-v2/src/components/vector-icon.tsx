@@ -1,7 +1,7 @@
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import type { ColorValue } from 'react-native';
 
-type IconName = 'back' | 'next' | 'previous' | 'up' | 'down' | 'plus' | 'check' | 'close' | 'edit' | 'play' | 'home' | 'notifications' | 'calendar';
+type IconName = 'back' | 'next' | 'previous' | 'up' | 'down' | 'plus' | 'check' | 'close' | 'edit' | 'play' | 'save' | 'home' | 'notifications' | 'calendar';
 
 const paths: Record<Exclude<IconName, 'home' | 'notifications' | 'calendar'>, string> = {
   back: 'M19 12H5m0 0 7-7m-7 7 7 7',
@@ -14,6 +14,7 @@ const paths: Record<Exclude<IconName, 'home' | 'notifications' | 'calendar'>, st
   close: 'm6 6 12 12M18 6 6 18',
   edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z',
   play: 'M8 5v14l11-7Z',
+  save: 'M5 3h12l4 4v14H3V3h2Zm2 0v6h10V3M7 21v-8h10v8',
 };
 
 export function VectorIcon({ name, color, size = 20 }: { name: IconName; color: ColorValue; size?: number }) {

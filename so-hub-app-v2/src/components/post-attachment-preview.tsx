@@ -20,6 +20,13 @@ export function youtubeVideoId(rawUrl: string): string | null {
   } catch { return null; }
 }
 
+const appOrigin = 'https://hub.thesoaringeagles.ca';
+function youtubeEmbedHtml(videoId: string) {
+  const params = new URLSearchParams({ playsinline: '1', rel: '0', origin: appOrigin, widget_referrer: appOrigin });
+  const src = `https://www.youtube.com/embed/${videoId}?${params.toString()}`.replace(/&/g, '&amp;');
+  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}iframe{position:absolute;inset:0;width:100%;height:100%;border:0}</style></head><body><iframe src="${src}" title="YouTube video player" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></body></html>`;
+}
+
 export function PostAttachmentPreview({ attachment, onImagePress, onLinkPress, compact = false }: {
   attachment: PostAttachment;
   onImagePress?: (uri: string) => void;
@@ -33,11 +40,11 @@ export function PostAttachmentPreview({ attachment, onImagePress, onLinkPress, c
     {attachment.title ? <Text numberOfLines={1} style={styles.caption}>{attachment.title}</Text> : null}
   </Pressable>;
   if (youtubeId) return <View style={[styles.mediaWrap, compact && styles.compact]}>
-    <View style={styles.mediaFrame}>{youtubePlaying ? <WebView source={{ uri: `https://www.youtube-nocookie.com/embed/${youtubeId}?playsinline=1&rel=0` }} style={styles.webview} allowsFullscreenVideo allowsInlineMediaPlayback mediaPlaybackRequiresUserAction originWhitelist={['https://*']} javaScriptEnabled /> : <Pressable accessibilityRole="button" accessibilityLabel={`Play YouTube video ${attachment.title || ''}`} onPress={() => setYoutubePlaying(true)} style={styles.youtubePoster}>
+    <View style={styles.mediaFrame}>{youtubePlaying ? <WebView source={{ html: youtubeEmbedHtml(youtubeId), baseUrl: `${appOrigin}/` }} style={styles.webview} allowsFullscreenVideo allowsInlineMediaPlayback mediaPlaybackRequiresUserAction originWhitelist={['*']} javaScriptEnabled domStorageEnabled /> : <Pressable accessibilityRole="button" accessibilityLabel={`Play YouTube video ${attachment.title || ''}`} onPress={() => setYoutubePlaying(true)} style={styles.youtubePoster}>
       <Image source={{ uri: `https://img.youtube.com/vi/${youtubeId}/hqdefault.jpg` }} style={styles.posterImage} resizeMode="cover" />
       <View style={styles.playButton}><VectorIcon name="play" color="#fff" size={24} /></View>
     </Pressable>}</View>
-    {attachment.title ? <Text numberOfLines={1} style={styles.caption}>{attachment.title}</Text> : null}
+    <Text numberOfLines={1} style={styles.caption}><Text style={styles.youtubeBrand}>YouTube</Text><Text> · {attachment.title || 'Video'}</Text></Text>
   </View>;
   if (attachment.type === 'video') return <InlineVideo attachment={attachment} compact={compact} />;
   return <Pressable accessibilityRole="link" onPress={() => { if (onLinkPress) onLinkPress(attachment.url); else void Linking.openURL(attachment.url).catch(() => {}); }} style={[styles.linkBox, compact && styles.compact]}>
@@ -81,6 +88,7 @@ const styles = StyleSheet.create({
   video: { width: '100%', height: '100%' },
   compact: { marginTop: 5 },
   caption: { color: colors.muted, fontSize: 12, paddingHorizontal: 8, paddingVertical: 5 },
+  youtubeBrand: { color: colors.danger, fontWeight: '700' },
   linkBox: { backgroundColor: colors.panelAlt, paddingHorizontal: 10, paddingVertical: 9, marginTop: 6, borderLeftColor: colors.accent, borderLeftWidth: 2 },
   kind: { color: colors.accent, fontSize: 10, fontWeight: '700' },
   linkTitle: { color: colors.text, fontSize: 12, marginTop: 3 },
