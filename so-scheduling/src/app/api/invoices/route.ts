@@ -4,6 +4,7 @@ import Invoice from '@/models/Invoice';
 import Event from '@/models/Event';
 import crypto from 'crypto';
 import { isAuthenticated, unauthorizedResponse } from '@/lib/auth';
+import mongoose from 'mongoose';
 
 function generateShortHash() {
   return crypto.randomBytes(3).toString('hex').slice(0, 5).toUpperCase();
@@ -81,7 +82,22 @@ export async function GET(req: Request) {
     const hash = searchParams.get('hash');
 
     if (hash) {
-      const invoice = await Invoice.findOne({ hash });
+      const v2 = mongoose.connection.useDb('v2', { useCache: true });
+      const V2Invoice = (v2.models.InvoiceV2 as typeof Invoice | undefined)
+        || v2.model('InvoiceV2', Invoice.schema, 'invoices');
+      const invoice = await Invoice.findOne({ hash }) || await V2Invoice.findOne({ hash });
+      if (invoice) return NextResponse.json(invoice);
+
+      // V2 may use a separate Mongo connection. In that deployment, ask the
+      // public V2 invoice endpoint so the long-standing admin URL still works.
+      const apiOrigin = process.env.SO_API_V2_URL?.replace(/\/$/, '');
+      if (apiOrigin) {
+        const response = await fetch(`${apiOrigin}/api/v2/invoices/public/${encodeURIComponent(hash)}`, { cache: 'no-store' });
+        if (response.ok) {
+          const payload = await response.json();
+          return NextResponse.json(payload.invoice || null);
+        }
+      }
       return NextResponse.json(invoice);
     }
 
