@@ -1,3 +1,4 @@
+import { MediaAttachmentInput } from './media-attachment-input';
 import { AddAttachmentButton } from './add-attachment-button';
 import React, { useState } from 'react';
 import {
@@ -13,9 +14,9 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from './theme';
-import { parseTorontoDateTime } from '../lib/date-time';
+import { useHub } from '../lib/hub-context';
+import { CreateEventModal } from './create-event-modal';
 import { VectorIcon } from './vector-icon';
-import { MaterialDateField, MaterialTimeField } from './material-date-time-picker';
 import { MentionTextInput } from './mention-text-input';
 import type { Event, PostAttachment, RosterMember, Show } from '../lib/data';
 
@@ -33,29 +34,20 @@ interface CreatePostModalProps {
     attachments: PostAttachment[];
     eventId?: string;
     sourceShowId?: string;
-    event?: {
-      startsAt: string;
-      endsAt: string;
-      location: string;
-      capacity?: number | null;
-    };
   }) => Promise<void>;
 }
 
 export function CreatePostModal({ visible, onClose, onSubmit, users, events, shows }: CreatePostModalProps) {
+  const { createEvent } = useHub();
+  const [newShowVisible, setNewShowVisible] = useState(false);
   const [type, setType] = useState<'info' | 'event'>('info');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [body, setBody] = useState('');
+  const [uploadCount, setUploadCount] = useState(0);
+  const uploadBusy = (busy: boolean) => setUploadCount((count) => Math.max(0, count + (busy ? 1 : -1)));
   const [attachments, setAttachments] = useState<PostAttachment[]>([]);
 
-  // Event specific fields
-  const [location, setLocation] = useState('');
-  const [startDate, setStartDate] = useState('');
-  const [startTime, setStartTime] = useState('14:00');
-  const [endDate, setEndDate] = useState('');
-  const [endTime, setEndTime] = useState('17:00');
-  const [capacity, setCapacity] = useState('');
   const [selectedShowId, setSelectedShowId] = useState('');
   const [showPickerVisible, setShowPickerVisible] = useState(false);
 
@@ -67,17 +59,12 @@ export function CreatePostModal({ visible, onClose, onSubmit, users, events, sho
     setDescription('');
     setBody('');
     setAttachments([]);
-    setLocation('');
-    setStartDate('');
-    setStartTime('14:00');
-    setEndDate('');
-    setEndTime('17:00');
-    setCapacity('');
     setSelectedShowId('');
     setError('');
   }
 
   async function handlePublish() {
+    if (uploadCount) { setError('Wait for uploads to finish.'); return; }
     if (!title.trim()) {
       setError('Title is required.');
       return;
@@ -86,41 +73,13 @@ export function CreatePostModal({ visible, onClose, onSubmit, users, events, sho
       setError('Post body is required.');
       return;
     }
-    if (attachments.some((item) => !/^https?:\/\//i.test(item.url.trim()))) {
+    if (attachments.some((item) => !/^https?:\/\//i.test(item.url.trim()) && !item.url.startsWith('r2://'))) {
       setError('Each attachment needs a valid http or https URL.');
       return;
     }
 
-    let eventPayload: { startsAt: string; endsAt: string; location: string; capacity?: number | null } | undefined;
-
-    if (type === 'event') {
-      if (selectedShowId) {
-        eventPayload = undefined;
-      } else if (!startDate.trim() || !location.trim()) {
-        setError('Location and start date are required for events.');
-        return;
-      }
-      if (!selectedShowId) {
-      const actualEndDate = endDate.trim() || startDate.trim();
-      if (capacity.trim() && (!/^\d+$/.test(capacity.trim()) || Number(capacity) < 1)) {
-        setError('Staffing target must be a positive whole number.');
-        return;
-      }
-      const startsAt = parseTorontoDateTime(startDate.trim(), startTime.trim());
-      const endsAt = parseTorontoDateTime(actualEndDate, endTime.trim());
-
-      if (!startsAt || !endsAt || endsAt <= startsAt) {
-        setError('Use valid Toronto local date and time; end must follow start.');
-        return;
-      }
-
-      eventPayload = {
-        startsAt,
-        endsAt,
-        location: location.trim(),
-        capacity: capacity.trim() ? parseInt(capacity.trim(), 10) : null,
-      };
-      }
+    if (type === 'event' && !selectedShowId) {
+      setError('Choose a show or create one first.'); return;
     }
 
     setError('');
@@ -134,7 +93,6 @@ export function CreatePostModal({ visible, onClose, onSubmit, users, events, sho
         attachments: attachments.map((item) => ({ ...item, url: item.url.trim(), title: item.title?.trim() })).filter((item) => item.url),
         eventId: type === 'event' ? events.find((item) => item.sourceShowId === selectedShowId)?.id : undefined,
         sourceShowId: type === 'event' ? selectedShowId || undefined : undefined,
-        event: eventPayload,
       });
       reset();
       onClose();
@@ -146,14 +104,14 @@ export function CreatePostModal({ visible, onClose, onSubmit, users, events, sho
   }
 
   return (
-    <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={() => { if (!uploadCount) onClose(); }}>
       <KeyboardAvoidingView
         style={styles.container}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <SafeAreaView edges={['top', 'left', 'right']} style={styles.topSafeArea}><View style={styles.topBar}>
           <Text style={styles.topBarTitle}>New Post</Text>
-          <Pressable accessibilityRole="button" onPress={onClose} style={styles.closeButton}>
+          <Pressable accessibilityRole="button" onPress={() => { if (!uploadCount) onClose(); }} style={styles.closeButton}>
             <VectorIcon name="close" color={colors.text} />
           </Pressable>
         </View></SafeAreaView>
@@ -203,53 +161,30 @@ export function CreatePostModal({ visible, onClose, onSubmit, users, events, sho
           <Text style={styles.label}>Attachments</Text>
           {attachments.map((item, index) => <View key={`attachment-${index}`} style={styles.attachmentRow}>
             <Text style={styles.attachmentKind}>{item.type === 'link' ? 'Link attachment' : item.type === 'image' ? 'Image attachment' : 'Video attachment'}</Text>
-            <TextInput value={item.url} onChangeText={(url) => setAttachments((current) => current.map((entry, position) => position === index ? { ...entry, url } : entry))} placeholder={item.type === 'video' ? 'Video URL or YouTube link' : item.type === 'image' ? 'Image URL' : 'Link URL (YouTube links embed automatically)'} placeholderTextColor={colors.muted} autoCapitalize="none" autoCorrect={false} keyboardType="url" style={styles.input} />
+            <MediaAttachmentInput disabled={loading || uploadCount > 0} attachment={item} onBusyChange={uploadBusy} onChange={(url) => setAttachments((current) => current.map((entry, position) => position === index ? { ...entry, url } : entry))} />
             <TextInput value={item.title || ''} onChangeText={(title) => setAttachments((current) => current.map((entry, position) => position === index ? { ...entry, title } : entry))} placeholder="Label (optional)" placeholderTextColor={colors.muted} style={styles.input} />
-            <Pressable accessibilityRole="button" onPress={() => setAttachments((current) => current.filter((_, position) => position !== index))} style={styles.removeAttachment}><Text style={styles.removeAttachmentText}>Remove attachment</Text></Pressable>
+            <Pressable accessibilityRole="button" disabled={loading || uploadCount > 0} onPress={() => setAttachments((current) => current.filter((_, position) => position !== index))} style={styles.removeAttachment}><Text style={styles.removeAttachmentText}>Remove attachment</Text></Pressable>
           </View>)}
-          {attachments.length < 20 ? <AddAttachmentButton onAdd={(type) => setAttachments((current) => [...current, { type, url: '' }])} /> : null}
+          {attachments.length < 20 ? <AddAttachmentButton disabled={loading || uploadCount > 0} onAdd={(type) => setAttachments((current) => [...current, { type, url: '' }])} /> : null}
 
           {type === 'event' ? (
             <View style={styles.eventSection}>
               <Text style={styles.sectionHeader}>Event Details</Text>
 
-              <Text style={styles.label}>Link to a show (optional)</Text>
+              <Text style={styles.label}>Link to a show</Text>
               <Pressable accessibilityRole="button" onPress={() => setShowPickerVisible(true)} style={styles.showPicker}>
-                <Text style={styles.showPickerText}>{shows.find((item) => item._id === selectedShowId)?.show || 'Choose a show'}</Text>
+                <Text style={styles.showPickerText}>{shows.find((item) => item._id === selectedShowId)?.show || events.find((item) => item.sourceShowId === selectedShowId)?.title || 'Choose a show'}</Text>
                 <VectorIcon name="down" color={colors.accent} size={18} />
               </Pressable>
               {selectedShowId ? <Text style={styles.showSummary}>{(() => { const selectedShow = shows.find((item) => item._id === selectedShowId); const linkedEvent = events.find((item) => item.sourceShowId === selectedShowId); return linkedEvent ? `${new Date(linkedEvent.startsAt).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' })} · ${linkedEvent.location}` : selectedShow ? `${new Date(selectedShow.date).toLocaleDateString('en-CA', { dateStyle: 'medium' })} · ${selectedShow.startTime}–${selectedShow.endTime} · ${selectedShow.location}` : ''; })()}</Text> : null}
 
-              {!selectedShowId ? <>
-              <Text style={styles.label}>Location *</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="e.g. Harbourfront Centre, Toronto"
-                placeholderTextColor={colors.muted}
-                value={location}
-                onChangeText={setLocation}
-              />
-
-              <View style={styles.row}><MaterialDateField label="Start date *" value={startDate} onChange={setStartDate} /><MaterialTimeField label="Start time" value={startTime} dateValue={startDate} onChange={setStartTime} /></View>
-
-              <View style={styles.row}><MaterialDateField label="End date (optional)" value={endDate} onChange={setEndDate} /><MaterialTimeField label="End time" value={endTime} dateValue={endDate || startDate} onChange={setEndTime} /></View>
-
-              <Text style={styles.label}>People needed (optional target)</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Leave blank for unlimited"
-                placeholderTextColor={colors.muted}
-                value={capacity}
-                onChangeText={setCapacity}
-                keyboardType="numeric"
-              />
-              </> : null}
+              <Pressable accessibilityRole="button" disabled={loading || uploadCount > 0} onPress={() => setNewShowVisible(true)} style={styles.showPicker}><Text style={styles.showPickerText}>Create a new show</Text><VectorIcon name="plus" color={colors.accent} size={18} /></Pressable>
             </View>
           ) : null}
 
           <Pressable
             accessibilityRole="button"
-            disabled={loading}
+            disabled={loading || uploadCount > 0}
             onPress={handlePublish}
             style={[styles.publishButton, loading && styles.buttonDisabled]}
           >
@@ -261,12 +196,17 @@ export function CreatePostModal({ visible, onClose, onSubmit, users, events, sho
           <View style={styles.attachmentBackdrop}><View style={styles.attachmentDialog}>
             <Text style={styles.dialogTitle}>Choose a show</Text>
             <ScrollView style={styles.showOptions}>
-              <Pressable accessibilityRole="button" onPress={() => { setSelectedShowId(''); setShowPickerVisible(false); }} style={styles.showOption}><Text style={styles.showOptionTitle}>Create a new event</Text><Text style={styles.showOptionMeta}>Enter the event details below</Text></Pressable>
+              <Pressable accessibilityRole="button" onPress={() => { setShowPickerVisible(false); setNewShowVisible(true); }} style={styles.showOption}><Text style={styles.showOptionTitle}>Create a new show</Text><Text style={styles.showOptionMeta}>Configure all show settings</Text></Pressable>
               {shows.slice().sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()).map((show) => <Pressable key={show._id} accessibilityRole="button" onPress={() => { setSelectedShowId(show._id); setShowPickerVisible(false); }} style={styles.showOption}><Text style={styles.showOptionTitle}>{show.show}</Text><Text style={styles.showOptionMeta}>{new Date(show.date).toLocaleDateString('en-CA', { dateStyle: 'medium' })} · {show.startTime}–{show.endTime} · {show.location}{events.some((event) => event.sourceShowId === show._id && event.status !== 'published') ? ' · Draft' : ''}</Text></Pressable>)}
             </ScrollView>
             <Pressable accessibilityRole="button" onPress={() => setShowPickerVisible(false)} style={styles.dialogSecondary}><Text style={styles.dialogSecondaryText}>Cancel</Text></Pressable>
           </View></View>
         </Modal>
+        <CreateEventModal visible={newShowVisible} allowPublishToFeed={false} onClose={() => setNewShowVisible(false)} onSubmit={async (input) => {
+          const existing = 'sourceShowId' in input ? events.find((item) => item.sourceShowId === input.sourceShowId) : null;
+          const created = existing || await createEvent(input);
+          setSelectedShowId(created.sourceShowId || '');
+        }} />
       </KeyboardAvoidingView>
     </Modal>
   );

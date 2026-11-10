@@ -23,10 +23,20 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     await dbConnect();
     const id = (await params).id;
     const body = await req.json();
+    if (body.endDate !== undefined && body.endDate !== null && (typeof body.endDate !== 'string' || !/^\d{4}-\d{2}-\d{2}(?:T.*)?$/.test(body.endDate) || Number.isNaN(Date.parse(body.endDate)))) {
+      return NextResponse.json({ error: 'End date must be a valid calendar date' }, { status: 400 });
+    }
+    if (body.arrivalLeadMinutes !== undefined && body.arrivalLeadMinutes !== null && (!Number.isInteger(body.arrivalLeadMinutes) || body.arrivalLeadMinutes < 0 || body.arrivalLeadMinutes > 1440)) {
+      return NextResponse.json({ error: 'Arrival lead must be a whole number from 0 to 1440 minutes' }, { status: 400 });
+    }
 
     // Check if we are linking for the first time
     const existingEvent = await Event.findById(id);
     if (!existingEvent) return NextResponse.json({ error: 'Event not found' }, { status: 404 });
+    const endDate = body.endDate === undefined ? existingEvent.endDate : body.endDate;
+    if (endDate && `${new Date(endDate).toISOString().slice(0, 10)}T${body.endTime ?? existingEvent.endTime}` <= `${new Date(body.date ?? existingEvent.date).toISOString().slice(0, 10)}T${body.startTime ?? existingEvent.startTime}`) {
+      return NextResponse.json({ error: 'Explicit end date/time must be after the start' }, { status: 400 });
+    }
 
     if (body.linkedId && body.linkedId !== existingEvent.linkedId) {
       // Check for transactions

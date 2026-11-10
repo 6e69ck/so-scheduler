@@ -1,5 +1,8 @@
 import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useHub } from '../lib/hub-context';
+import { isUploadedMedia, resolveUploadedMedia } from '../lib/media-upload';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { WebView } from 'react-native-webview';
 import type { PostAttachment } from '../lib/data';
@@ -27,16 +30,21 @@ function youtubeEmbedHtml(videoId: string) {
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}iframe{position:absolute;inset:0;width:100%;height:100%;border:0}</style></head><body><iframe src="${src}" title="YouTube video player" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></body></html>`;
 }
 
-export function PostAttachmentPreview({ attachment, onImagePress, onLinkPress, compact = false }: {
+export function PostAttachmentPreview({ attachment, onImagePress, onLinkPress, onUnavailable, compact = false }: {
   attachment: PostAttachment;
   onImagePress?: (uri: string) => void;
   onLinkPress?: (url: string) => void;
   compact?: boolean;
+  onUnavailable?: () => void;
 }) {
+  const [imageMissing, setImageMissing] = useState(false);
+  useEffect(() => { setImageMissing(false); }, [attachment.url]);
   const [youtubePlaying, setYoutubePlaying] = useState(false);
+  if (isUploadedMedia(attachment.url)) return <UploadedAttachment attachment={attachment} onImagePress={onImagePress} compact={compact} />;
   const youtubeId = youtubeVideoId(attachment.url);
+  if (attachment.type === 'image' && imageMissing) return <Pressable accessibilityRole="button" onPress={() => setImageMissing(false)} style={styles.linkBox}><Text style={styles.linkTitle}>Image unavailable. Tap to retry.</Text></Pressable>;
   if (attachment.type === 'image') return <Pressable accessibilityRole="button" accessibilityLabel={`Open image ${attachment.title || ''}`} onPress={() => onImagePress?.(attachment.url)} style={[styles.imageBox, compact && styles.compact]}>
-    <Image source={{ uri: attachment.url }} style={styles.media} resizeMode="cover" />
+    <Image onError={() => { setImageMissing(true); onUnavailable?.(); }} source={{ uri: attachment.url }} style={styles.media} resizeMode="cover" />
     {attachment.title ? <Text numberOfLines={1} style={styles.caption}>{attachment.title}</Text> : null}
   </Pressable>;
   if (youtubeId) return <View style={[styles.mediaWrap, compact && styles.compact]}>
@@ -46,16 +54,35 @@ export function PostAttachmentPreview({ attachment, onImagePress, onLinkPress, c
     </Pressable>}</View>
     <Text numberOfLines={1} style={styles.caption}><Text style={styles.youtubeBrand}>YouTube</Text><Text> · {attachment.title || 'Video'}</Text></Text>
   </View>;
-  if (attachment.type === 'video') return <InlineVideo attachment={attachment} compact={compact} />;
+  if (attachment.type === 'video') return <InlineVideo attachment={attachment} compact={compact} onUnavailable={onUnavailable} />;
   return <Pressable accessibilityRole="link" onPress={() => { if (onLinkPress) onLinkPress(attachment.url); else void Linking.openURL(attachment.url).catch(() => {}); }} style={[styles.linkBox, compact && styles.compact]}>
     <Text style={styles.kind}>LINK</Text><Text numberOfLines={2} style={styles.linkTitle}>{attachment.title || attachment.url}</Text>
   </Pressable>;
 }
 
-function InlineVideo({ attachment, compact }: { attachment: PostAttachment; compact: boolean }) {
+function UploadedAttachment({ attachment, onImagePress, compact }: { attachment: PostAttachment; onImagePress?: (uri: string) => void; compact: boolean }) {
+  const { token } = useHub();
+  const [url, setUrl] = useState('');
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    setError(''); setUrl('');
+    void resolveUploadedMedia(attachment.url, token).then((value) => { if (active) setUrl(value); }).catch((caught) => { if (active) setError(caught instanceof Error ? caught.message : 'Could not load media.'); });
+    return () => { active = false; };
+  }, [attachment.url, token, attempt]));
+  if (url) return <PostAttachmentPreview attachment={{ ...attachment, url }} onImagePress={onImagePress} compact={compact} onUnavailable={() => { setUrl(''); setError('This attachment is unavailable. Tap to retry.'); }} />;
+  return <Pressable accessibilityRole="button" accessibilityLabel="Retry loading attachment" onPress={() => setAttempt((value) => value + 1)} style={styles.linkBox}><Text style={styles.linkTitle}>{error || 'Loading media…'}</Text></Pressable>;
+}
+
+function InlineVideo({ attachment, compact, onUnavailable }: { attachment: PostAttachment; compact: boolean; onUnavailable?: () => void }) {
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState('');
   const player = useVideoPlayer(null);
+  useEffect(() => {
+    const subscription = player.addListener('statusChange', (event) => { if (event.status === 'error') { setError('This video is unavailable.'); setPlaying(false); onUnavailable?.(); } });
+    return () => subscription.remove();
+  }, [player, onUnavailable]);
   async function start() {
     setError('');
     try {
@@ -63,7 +90,7 @@ function InlineVideo({ attachment, compact }: { attachment: PostAttachment; comp
       player.play();
       setPlaying(true);
     } catch {
-      setError('This video could not be played.');
+      setError('This video could not be played.'); onUnavailable?.();
     }
   }
   return <View style={[styles.mediaWrap, compact && styles.compact]}>

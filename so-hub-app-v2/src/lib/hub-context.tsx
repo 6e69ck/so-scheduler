@@ -27,6 +27,7 @@ type HubContextValue = Bootstrap & {
   registerPushToken: (token: string, platform: 'ios' | 'android') => Promise<void>;
   removePushToken: (token: string) => Promise<void>;
   eventDetails: (eventId: string) => Promise<EventDetails>;
+  createShow: (params: Partial<Show>) => Promise<Show>;
   createEvent: (params: CreateEventInput) => Promise<Event>;
   updateEvent: (eventId: string, patch: Partial<Event>) => Promise<Event>;
   deleteEvent: (eventId: string) => Promise<void>;
@@ -54,7 +55,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
       deletePost: session.deletePost, postDetails: session.postDetails, memberProfile: session.memberProfile, updatePost: session.updatePost, updateProfile: session.updateProfile,
       getActiveShow: session.getActiveShow, listShows: session.listShows, refresh: session.refresh, markNotificationRead: session.markNotificationRead,
       registerPushToken: session.registerPushToken, removePushToken: session.removePushToken,
-      eventDetails: session.eventDetails, createEvent: session.createEvent, updateEvent: session.updateEvent,
+      eventDetails: session.eventDetails, createShow: session.createShow, createEvent: session.createEvent, updateEvent: session.updateEvent,
       deleteEvent: session.deleteEvent, updateShow: session.updateShow,
       createTransaction: session.createTransaction, updateTransaction: session.updateTransaction,
       deleteTransaction: session.deleteTransaction, createInvoice: session.createInvoice,

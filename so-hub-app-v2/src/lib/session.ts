@@ -10,7 +10,7 @@ export type SessionState =
   | { status: 'restricted'; token: string; currentUser: User }
   | { status: 'authenticated'; token: string; data: Bootstrap };
 export type Registration = { email: string; password: string; username: string; fullName: string; gender: string; birthdate: string };
-export type NewPost = { type: 'info' | 'event'; title: string; description?: string; body: string; attachments?: PostAttachment[]; eventId?: string; event?: { startsAt: string; endsAt: string; location: string; capacity?: number | null } };
+export type NewPost = { type: 'info' | 'event'; title: string; description?: string; body: string; attachments?: PostAttachment[]; eventId?: string; event?: { startsAt: string; endsAt: string; location: string; capacity?: number | null; arrivalLeadMinutes?: number | null } };
 type Storage = { getItem(key: string): Promise<string | null>; setItem(key: string, value: string): Promise<void>; removeItem(key: string): Promise<void> };
 
 export class HubSession {
@@ -155,10 +155,23 @@ export class HubSession {
     }
   }
   eventDetails = async (eventId: string) => (await this.authorized<EventDetails>(`/events/${encodeURIComponent(eventId)}`, 'GET')).result;
+  createShow = async (params: Partial<Show>) => (await this.authorized<{ show: Show }>('/shows', 'POST', params)).result.show;
   createEvent = async (params: CreateEventInput) => {
-    const { result, revision } = await this.authorized<{ event: Event }>('/events', 'POST', params);
-    if (revision === this.revision && this.state.status === 'authenticated') this.update({ ...this.state, data: { ...this.state.data, events: [result.event, ...this.state.data.events] } });
-    return result.event;
+    try {
+      const { result, revision } = await this.authorized<{ event: Event }>('/events', 'POST', params);
+      if (revision === this.revision && this.state.status === 'authenticated') this.update({ ...this.state, data: { ...this.state.data, events: [result.event, ...this.state.data.events] } });
+      return result.event;
+    } catch (error) {
+      // A retry after a lost create response must reuse the source's existing Hub event.
+      if (error instanceof ApiError && error.status === 409 && 'sourceShowId' in params && this.state.status === 'authenticated') {
+        const revision = this.revision;
+        const data = await this.api.bootstrap(this.state.token);
+        const existing = data.events.find((event) => event.sourceShowId === params.sourceShowId);
+        if (revision === this.revision && this.state.status === 'authenticated') this.update({ ...this.state, data });
+        if (existing && revision === this.revision) return existing;
+      }
+      throw error;
+    }
   };
   updateEvent = async (eventId: string, patch: Partial<Event>) => {
     const { result, revision } = await this.authorized<{ event: Event }>(`/events/${encodeURIComponent(eventId)}`, 'PATCH', patch);

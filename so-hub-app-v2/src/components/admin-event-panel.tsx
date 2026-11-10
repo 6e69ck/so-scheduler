@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
+import { ShowEditorModal } from './show-editor-modal';
 import { Alert, Linking, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { EventDetails, Show, Transaction } from '../lib/data';
 import { useHub } from '../lib/hub-context';
 import { colors } from './theme';
-import { parseTorontoDateTime, parseTorontoInput, torontoInput } from '../lib/date-time';
-import { MaterialDateField, MaterialTimeField } from './material-date-time-picker';
+import { parseTorontoInput, torontoInput } from '../lib/date-time';
 
 type TextFieldProps = { label: string; value: string; onChangeText: (value: string) => void; multiline?: boolean; keyboardType?: 'numeric' | 'numbers-and-punctuation' | 'decimal-pad' | 'phone-pad' | 'email-address'; placeholder?: string; editable?: boolean };
 function TextField({ label, ...props }: TextFieldProps) {
@@ -16,21 +16,6 @@ function Selector({ label, value, values, onChange, disabled = false }: { label:
 function DisclosureSection({ title, children }: { title: string; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   return <View style={styles.disclosure}><Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((value) => !value)} style={styles.disclosureHeader}><Text style={styles.disclosureTitle}>{title}</Text><Text style={styles.disclosureAction}>{open ? 'Collapse' : 'Expand'}</Text></Pressable>{open ? <View style={styles.disclosureBody}>{children}</View> : null}</View>;
-}
-function TokenEditor({ label, values, onChange, placeholder }: { label: string; values: string[]; onChange: (values: string[]) => void; placeholder: string }) {
-  const [entry, setEntry] = useState('');
-  function add() { const value = entry.trim(); if (value && !values.some((item) => item.toLowerCase() === value.toLowerCase())) onChange([...values, value]); setEntry(''); }
-  return <View style={styles.field}><Text style={styles.label}>{label}</Text><View style={styles.row}><View style={styles.half}><TextInput value={entry} onChangeText={setEntry} placeholder={placeholder} placeholderTextColor={colors.muted} style={styles.input} returnKeyType="done" onSubmitEditing={add} /></View><Pressable accessibilityRole="button" onPress={add} style={styles.addToken}><Text style={styles.actionText}>Add</Text></Pressable></View><View style={styles.tokens}>{values.map((value, index) => <Pressable key={`${value}-${index}`} accessibilityRole="button" accessibilityLabel={`Remove ${value}`} onPress={() => onChange(values.filter((_, i) => i !== index))} style={styles.token}><Text style={styles.tokenText}>{value}</Text><Text style={styles.removeTokenText}>Remove</Text></Pressable>)}</View></View>;
-}
-function ParentShowPicker({ value, shows, onChange }: { value: string; shows: Show[]; onChange: (id: string) => void }) {
-  const [visible, setVisible] = useState(false);
-  const selected = shows.find((item) => String(item._id) === value);
-  return <View style={styles.field}><Text style={styles.label}>Parent show</Text><Pressable accessibilityRole="button" onPress={() => setVisible(true)} style={styles.timeButton}><Text style={styles.timeValue}>{selected ? `#${String(selected.eventNumber || 0).padStart(4, '0')} · ${selected.show}` : 'Not linked'}</Text><Text style={styles.timeHint}>Choose parent</Text></Pressable>
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={() => setVisible(false)}><View style={styles.modalBackdrop}><View style={styles.parentModal}><Text style={styles.timeModalTitle}>Link to an existing show</Text><ScrollView style={styles.parentList}>
-      <Pressable accessibilityRole="button" onPress={() => { setVisible(false); onChange(''); }} style={styles.parentOption}><Text style={styles.parentTitle}>Not linked</Text><Text style={styles.parentMeta}>Keep this as a separate show</Text></Pressable>
-      {shows.filter((item) => !item.linkedId).map((item) => <Pressable key={item._id} accessibilityRole="button" onPress={() => { setVisible(false); onChange(String(item._id)); }} style={styles.parentOption}><Text style={styles.parentTitle}>#{String(item.eventNumber || 0).padStart(4, '0')} · {item.show}</Text><Text style={styles.parentMeta}>{new Date(item.date).toLocaleDateString('en-CA', { dateStyle: 'medium' })} · {item.location || 'No location'}</Text></Pressable>)}
-    </ScrollView><Button label="Close" onPress={() => setVisible(false)} /></View></View></Modal>
-  </View>;
 }
 function Button({ label, onPress, danger = false, disabled = false }: { label: string; onPress: () => void; danger?: boolean; disabled?: boolean }) {
   return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.button, danger ? styles.dangerButton : styles.primaryButton, disabled && styles.disabled]}><Text style={[styles.buttonText, danger && styles.dangerText]}>{label}</Text></Pressable>;
@@ -76,21 +61,13 @@ function TransactionEditor({ item, onSaved }: { item: Transaction; onSaved: () =
 }
 const field = (show: Show, name: keyof Show) => String(show[name] ?? '');
 export function AdminEventPanel({ detail, onSaved, onDelete }: { detail: EventDetails; onSaved: () => void; onDelete: () => void }) {
-  const { updateEvent, updateShow, createPost, createTransaction, createInvoice, listShows } = useHub();
+  const { updateEvent, updateShow, createPost, createTransaction, createInvoice } = useHub();
   const { event } = detail;
   const show = detail.admin?.show;
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [form, setForm] = useState<Partial<Show>>({});
-  const [availableShows, setAvailableShows] = useState<Show[]>([]);
-  const [showListError, setShowListError] = useState('');
-  const [gear, setGear] = useState<string[]>([]);
-  const [staff, setStaff] = useState<string[]>([]);
-  const [surcharges, setSurcharges] = useState<{ name: string; value: string }[]>([]);
-  const [standalone, setStandalone] = useState({ title: event.title, description: event.description, startsAt: torontoInput(event.startsAt), endsAt: torontoInput(event.endsAt), location: event.location, capacity: event.capacity === null ? '' : String(event.capacity), status: event.status });
-  const [linkedVisibility, setLinkedVisibility] = useState(event.status);
   const [amount, setAmount] = useState('');
   const [transactionType, setTransactionType] = useState('e-transfer');
   const [transactionCategory, setTransactionCategory] = useState('revenue');
@@ -106,85 +83,11 @@ export function AdminEventPanel({ detail, onSaved, onDelete }: { detail: EventDe
   }, 0);
   const paidBalance = (detail.admin?.transactions || []).filter((item) => item.category === 'revenue').reduce((sum, item) => sum + Number(item.amount || 0), 0);
   const remaining = basePrice + surchargeTotal - paidBalance;
-  const hasTransactionsOnThisShow = !!show && !show.linkedId && (detail.admin?.transactions || []).some((item) => String(item.eventId || '') === String(show._id));
-
-  useEffect(() => {
-    if (show) { setForm(show); setGear(show.gear || []); setStaff(show.staff || []); setSurcharges(show.surcharges || []); }
-    setStandalone({ title: event.title, description: event.description, startsAt: torontoInput(event.startsAt), endsAt: torontoInput(event.endsAt), location: event.location, capacity: event.capacity === null ? '' : String(event.capacity), status: event.status });
-    setLinkedVisibility(event.status);
-  }, [show, event]);
-  useEffect(() => {
-    if (!editing || !show) return;
-    let current = true;
-    setShowListError('');
-    void listShows().then((items) => { if (current) setAvailableShows(items); }).catch((caught) => { if (current) setShowListError(caught instanceof Error ? caught.message : 'Could not load shows.'); });
-    return () => { current = false; };
-  }, [editing, listShows, show]);
-  const change = (name: keyof Show, value: any) => setForm((prev) => ({ ...prev, [name]: value }));
-  const raw = (name: keyof Show) => String(form[name] ?? '');
-
-  const resetEditor = useCallback(() => {
-    if (show) { setForm(show); setGear(show.gear || []); setStaff(show.staff || []); setSurcharges(show.surcharges || []); }
-    setStandalone({ title: event.title, description: event.description, startsAt: torontoInput(event.startsAt), endsAt: torontoInput(event.endsAt), location: event.location, capacity: event.capacity === null ? '' : String(event.capacity), status: event.status });
-    setLinkedVisibility(event.status);
-    setError('');
-  }, [show, event]);
-
-  function toggleEditing() {
-    resetEditor();
-    setEditing((value) => !value);
-  }
-
-  function selectParent(parentId: string) {
-    const currentParentId = String(form.linkedId || '');
-    if (parentId === currentParentId) return;
-    if (!parentId) {
-      Alert.alert('Unlink this show?', 'It will become an independent show with its own billing and price fields.', [
-        { text: 'Cancel', style: 'cancel' }, { text: 'Unlink', onPress: () => setForm((prev) => ({ ...prev, linkedId: '', eventNumber: undefined })) },
-      ]);
-      return;
-    }
-    if (hasTransactionsOnThisShow) { setError('This show has ledger entries and cannot be linked.'); return; }
-    const parent = availableShows.find((item) => String(item._id) === parentId);
-    if (!parent) { setError('The selected parent show is unavailable.'); return; }
-    Alert.alert('Link to this show?', `Client, billing, and price details will be inherited from “${parent.show}” and locked here.`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Link show', onPress: () => { setForm((prev) => ({ ...prev, linkedId: parentId, clientName: parent.clientName, companyName: parent.companyName, clientPhone: parent.clientPhone, clientEmail: parent.clientEmail, totalPrice: parent.totalPrice, salesAssoc: parent.salesAssoc, eventNumber: parent.eventNumber, billingAddress: parent.billingAddress, billingName: parent.billingName, billingPhone: parent.billingPhone, surcharges: parent.surcharges })); setSurcharges(parent.surcharges || []); } },
-    ]);
-  }
-
-  function updateSurcharge(index: number, key: 'name' | 'value', value: string) {
-    setSurcharges((items) => items.map((item, position) => position === index ? { ...item, [key]: value } : item));
-  }
-
   async function act(task: () => Promise<unknown>, message: string) {
     setBusy(true); setError(''); setNotice('');
     try { await task(); setNotice(message); onSaved(); }
     catch (caught) { setError(caught instanceof Error ? caught.message : 'Action failed.'); }
     finally { setBusy(false); }
-  }
-  async function save() {
-    if (show) {
-      const date = raw('date').slice(0, 10);
-      const startTime = raw('startTime'), endTime = raw('endTime');
-      const startsAt = parseTorontoDateTime(date, startTime), endsAt = parseTorontoDateTime(date, endTime);
-      const totalPrice = Number(form.totalPrice || 0), neededPeople = Number(form.neededPeople || 0);
-      if (!startsAt || !endsAt) { setError('Choose a valid date and start/end time. This local time may not exist because of a daylight-saving change.'); return; }
-      if (!Number.isFinite(totalPrice) || !Number.isInteger(neededPeople) || neededPeople < 0) { setError('Enter a valid price and performer count.'); return; }
-      if (surcharges.some((item) => !item.name.trim() || !/^-?(?:\d+(?:\.\d*)?|\.\d+)%?$/.test(item.value.trim()) || !Number.isFinite(Number.parseFloat(item.value)))) { setError('Each surcharge needs a name and a numeric amount or percentage.'); return; }
-      await act(async () => {
-        await updateShow(String(show._id), { ...form, date: `${date}T00:00:00.000Z`, startTime, endTime, totalPrice, neededPeople, gear, staff, surcharges });
-        if (linkedVisibility !== event.status) await updateEvent(event.id, { status: linkedVisibility });
-        setEditing(false);
-      }, 'Show and event saved.');
-    } else {
-      const startsAt = parseTorontoInput(`${standalone.startsAt.slice(0, 10)} ${standalone.startsAt.slice(11, 16)}`);
-      let endsAt = parseTorontoInput(`${standalone.endsAt.slice(0, 10)} ${standalone.endsAt.slice(11, 16)}`);
-      const capacity = standalone.capacity.trim() ? Number(standalone.capacity) : null;
-      if (startsAt && endsAt && endsAt <= startsAt) endsAt = new Date(Date.parse(endsAt) + 86400000).toISOString();
-      if (!startsAt || !endsAt || endsAt <= startsAt || (capacity !== null && (!Number.isInteger(capacity) || capacity < 1))) { setError('Check date, start/end time, and staffing target.'); return; }
-      await act(async () => { await updateEvent(event.id, { title: standalone.title.trim(), description: standalone.description.trim(), startsAt, endsAt, location: standalone.location.trim(), capacity, status: standalone.status }); setEditing(false); }, 'Event saved.');
-    }
   }
   function invoiceUrl(hash: string) {
     const adminOrigin = process.env.EXPO_PUBLIC_ADMIN_URL?.replace(/\/$/, '');
@@ -217,73 +120,12 @@ export function AdminEventPanel({ detail, onSaved, onDelete }: { detail: EventDe
   }
 
   return <View style={styles.panel}>
-    <View style={styles.heading}><Text style={styles.headingText}>Admin controls</Text><Pressable accessibilityRole="button" onPress={toggleEditing}><Text style={styles.link}>{editing ? 'Cancel' : 'Edit'}</Text></Pressable></View>
+    <View style={styles.heading}><Text style={styles.headingText}>Admin controls</Text><Pressable accessibilityRole="button" onPress={() => setEditing(true)}><Text style={styles.link}>Edit</Text></Pressable></View>
     {notice ? <Text style={styles.notice}>{notice}</Text> : null}
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-    {editing ? <View>
-      {show ? <>
-        <View style={styles.linkSection}>
-          <Text style={styles.sectionTitle}>Linked show</Text>
-          <Text style={styles.helper}>Choose a parent show to share client, billing, and price details. Those fields will be inherited and locked here.</Text>
-          <ParentShowPicker value={raw('linkedId')} shows={availableShows.filter((item) => String(item._id) !== String(show._id))} onChange={selectParent} />
-          {show.linkedId ? <Text style={styles.linkedSummary}>Linked to {availableShows.find((item) => String(item._id) === String(show.linkedId))?.show || `show #${String(show.eventNumber || 0).padStart(4, '0')}`}. Schedule and staffing stay independent.</Text> : null}
-          {hasTransactionsOnThisShow && !show.linkedId ? <Text style={styles.warning}>This show has ledger entries, so it cannot be linked to a parent.</Text> : null}
-          {showListError ? <Text style={styles.error}>Could not load parent shows: {showListError}</Text> : null}
-        </View>
-        <TextField label="Show name" value={raw('show')} onChangeText={(value) => change('show', value)} placeholder="Name members will recognize" />
-        <TextField label="Performance location" value={raw('location')} onChangeText={(value) => change('location', value)} placeholder="Venue or address" />
-        <Selector label="Scheduling status" value={raw('status') || 'None'} values={['None', 'Planning', 'Confirmed', 'Completed']} onChange={(value) => change('status', value)} />
-        <TextField label="Performers needed (0 = no limit)" value={raw('neededPeople')} onChangeText={(value) => change('neededPeople', value.replace(/[^0-9]/g, ''))} keyboardType="numeric" />
-        <TokenEditor label="Assigned performers" values={staff} onChange={setStaff} placeholder="Add a member name" />
-        <TokenEditor label="Required gear" values={gear} onChange={setGear} placeholder="Add a gear item" />
-        <TextField label="Private show notes" value={raw('notes')} onChangeText={(value) => change('notes', value)} multiline placeholder="Notes for the team and administrators" />
-
-        <DisclosureSection title="Date / Time">
-          <MaterialDateField label="Show date" value={raw('date').slice(0, 10)} onChange={(value) => change('date', value)} />
-          <View style={styles.row}><MaterialTimeField label="Start time" value={raw('startTime')} dateValue={raw('date').slice(0, 10)} onChange={(value) => change('startTime', value)} /><MaterialTimeField label="End time" value={raw('endTime')} dateValue={raw('date').slice(0, 10)} onChange={(value) => change('endTime', value)} /></View>
-        </DisclosureSection>
-
-        <DisclosureSection title="Billing & Billing Contact">
-          <TextField label="Sales associate" value={raw('salesAssoc')} onChangeText={(value) => change('salesAssoc', value)} editable={!form.linkedId} placeholder="Account representative" />
-          <TextField label="Billing address" value={raw('billingAddress')} onChangeText={(value) => change('billingAddress', value)} editable={!form.linkedId} multiline placeholder="Address for invoices" />
-          <TextField label="Billing contact name" value={raw('billingName')} onChangeText={(value) => change('billingName', value)} editable={!form.linkedId} placeholder="Name on invoice" />
-          <TextField label="Billing contact phone" value={raw('billingPhone')} onChangeText={(value) => change('billingPhone', value)} editable={!form.linkedId} keyboardType="phone-pad" placeholder="Phone number" />
-        </DisclosureSection>
-        <DisclosureSection title="Client Contact">
-          <TextField label="Client name" value={raw('clientName')} onChangeText={(value) => change('clientName', value)} editable={!form.linkedId} placeholder="Contact person" />
-          <TextField label="Company or organization" value={raw('companyName')} onChangeText={(value) => change('companyName', value)} editable={!form.linkedId} placeholder="Optional" />
-          <TextField label="Client phone" value={raw('clientPhone')} onChangeText={(value) => change('clientPhone', value)} editable={!form.linkedId} keyboardType="phone-pad" placeholder="Phone number" />
-          <TextField label="Client email" value={raw('clientEmail')} onChangeText={(value) => change('clientEmail', value)} editable={!form.linkedId} keyboardType="email-address" placeholder="name@example.com" />
-        </DisclosureSection>
-        <DisclosureSection title="Price">
-          <TextField label="Contract amount (CAD)" value={raw('totalPrice')} onChangeText={(value) => change('totalPrice', value.replace(/[^0-9.]/g, ''))} editable={!form.linkedId} keyboardType="decimal-pad" placeholder="0.00" />
-          {surcharges.map((item, index) => <View key={`surcharge-${index}`} style={styles.surchargeRow}>
-            <View style={styles.surchargeName}><TextField label={`Surcharge ${index + 1}`} value={item.name} onChangeText={(value) => updateSurcharge(index, 'name', value)} editable={!form.linkedId} placeholder="Name" /></View>
-            <View style={styles.surchargeAmount}><TextField label="Amount or %" value={item.value} onChangeText={(value) => updateSurcharge(index, 'value', value)} editable={!form.linkedId} keyboardType="numbers-and-punctuation" placeholder="25 or 10%" /></View>
-            {!form.linkedId ? <Pressable accessibilityRole="button" accessibilityLabel={`Remove surcharge ${index + 1}`} onPress={() => setSurcharges((items) => items.filter((_, position) => position !== index))} style={styles.removeToken}><Text style={styles.removeTokenText}>Remove</Text></Pressable> : null}
-          </View>)}
-          {!form.linkedId ? <Button label="Add surcharge" onPress={() => setSurcharges((items) => [...items, { name: '', value: '' }])} /> : <Text style={styles.helper}>Price and surcharge details come from the parent show.</Text>}
-        </DisclosureSection>
-        <Text style={styles.sectionTitle}>Hub visibility</Text>
-        <Selector label="Show announcement on the Hub" value={form.isPublished ? 'Published' : 'Not published'} values={['Not published', 'Published']} onChange={(value) => setForm((prev) => ({ ...prev, isPublished: value === 'Published', publishedAt: value === 'Published' ? new Date().toISOString() : null }))} />
-        <Selector label="Show visibility" value={linkedVisibility} values={['draft', 'published']} onChange={setLinkedVisibility} />
-      </> : <>
-        <Text style={styles.subheading}>Standalone show</Text>
-        <TextField label="Show title" value={standalone.title} onChangeText={(value) => setStandalone((prev) => ({ ...prev, title: value }))} />
-        <TextField label="Description" value={standalone.description} onChangeText={(value) => setStandalone((prev) => ({ ...prev, description: value }))} multiline />
-        <DisclosureSection title="Date / Time">
-          <MaterialDateField label="Show date" value={standalone.startsAt.slice(0, 10)} onChange={(value) => setStandalone((prev) => ({ ...prev, startsAt: `${value} ${prev.startsAt.slice(11, 16)}`, endsAt: `${value} ${prev.endsAt.slice(11, 16)}` }))} />
-          <View style={styles.row}><MaterialTimeField label="Start time" value={standalone.startsAt.slice(11, 16)} dateValue={standalone.startsAt.slice(0, 10)} onChange={(time) => setStandalone((prev) => ({ ...prev, startsAt: `${prev.startsAt.slice(0, 10)} ${time}` }))} /><MaterialTimeField label="End time" value={standalone.endsAt.slice(11, 16)} dateValue={standalone.endsAt.slice(0, 10)} onChange={(time) => setStandalone((prev) => ({ ...prev, endsAt: `${prev.endsAt.slice(0, 10)} ${time}` }))} /></View>
-        </DisclosureSection>
-        <TextField label="Location" value={standalone.location} onChangeText={(value) => setStandalone((prev) => ({ ...prev, location: value }))} />
-        <TextField label="People needed (optional target)" value={standalone.capacity} onChangeText={(value) => setStandalone((prev) => ({ ...prev, capacity: value.replace(/[^0-9]/g, '') }))} keyboardType="numeric" />
-        <Selector label="Visibility" value={standalone.status} values={['draft', 'published']} onChange={(value) => setStandalone((prev) => ({ ...prev, status: value }))} />
-      </>}
-      <Button label={busy ? 'Saving…' : 'Save changes'} disabled={busy} onPress={() => { void save(); }} />
-    </View> : <>
-      <Text style={styles.summary}>Source: {show ? `Scheduling show ${show.eventNumber ?? ''}` : 'Standalone show'} · {event.status}</Text>
-      {show ? <><Text style={styles.summary}>Client: {field(show, 'clientName') || '—'} · {field(show, 'companyName') || '—'}</Text><Text style={styles.summary}>Billing: {field(show, 'billingName') || '—'} · {field(show, 'billingPhone') || '—'}</Text></> : null}
-    </>}
+    <ShowEditorModal visible={editing} detail={detail} onClose={() => setEditing(false)} onSaved={onSaved} />
+    <Text style={styles.summary}>Source: {show ? `Scheduling show ${show.eventNumber ?? ''}` : 'Standalone show'} · {event.status}</Text>
+    {show ? <><Text style={styles.summary}>Client: {field(show, 'clientName') || '—'} · {field(show, 'companyName') || '—'}</Text><Text style={styles.summary}>Billing: {field(show, 'billingName') || '—'} · {field(show, 'billingPhone') || '—'}</Text></> : null}
     <Button label={busy ? 'Working…' : 'Publish event to Home'} disabled={busy} onPress={() => { void publishToHome(); }} />
     {show ? <View style={styles.finance}>
       <DisclosureSection title={`Financials · ${detail.admin?.transactions.length ?? 0} transactions · ${detail.admin?.invoices.length ?? 0} invoices`}>

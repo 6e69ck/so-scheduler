@@ -83,6 +83,7 @@ export default function EventModal({ event, events, transactions, initialRange, 
       show: '', clientName: '', companyName: '', date: getInitialDate(),
       startTime: getInitialTime(initialRange?.start, '10:00'),
       endTime: getInitialTime(initialRange?.end, '11:00'),
+      endDate: initialRange?.end && moment(initialRange.end).format('YYYY-MM-DD') !== getInitialDate() ? moment(initialRange.end).format('YYYY-MM-DD') : null,
       billingAddress: '', billingName: '', billingPhone: '', location: '', notes: '', status: 'None', salesAssoc: '', clientPhone: '', clientEmail: '',
       totalPrice: 0, paidBalance: 0, gear: [], staff: [], neededPeople: 0, linkedId: '', surcharges: []
     };
@@ -151,7 +152,7 @@ export default function EventModal({ event, events, transactions, initialRange, 
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
-    setFormData({ ...formData, [name]: value });
+    setFormData({ ...formData, [name]: name === 'arrivalLeadMinutes' ? (value === '' ? null : Number(value)) : name === 'endDate' && value === '' ? null : value });
   };
 
   const handlePhoneBlur = (fieldName: 'clientPhone' | 'billingPhone') => {
@@ -462,6 +463,11 @@ export default function EventModal({ event, events, transactions, initialRange, 
               <input required type="date" name="date" value={formData.date ? new Date(formData.date).toISOString().split('T')[0] : ''} onChange={handleChange} className="w-full bg-surface0 border border-surface1 text-text rounded-lg p-2.5 focus:ring-1 focus:ring-accent focus:border-accent outline-none transition [color-scheme:dark] hover:border-surface2" />
             </div>
 
+            <div>
+              <label className="block text-sm font-bold text-subtext1 mb-1" htmlFor="show-end-date">End date (optional for same-day or overnight)</label>
+              <input id="show-end-date" type="date" name="endDate" value={formData.endDate ? new Date(formData.endDate).toISOString().split('T')[0] : ''} onChange={handleChange} className="w-full bg-surface0 border border-surface1 text-text rounded-lg p-2.5 focus:ring-1 focus:ring-accent focus:border-accent outline-none transition [color-scheme:dark] hover:border-surface2" />
+            </div>
+
             <div className="flex space-x-3">
               <div className="flex-1">
                 <label className="block text-sm font-bold text-subtext1 mb-1">{t('startTime')} <span className="text-red-500">*</span></label>
@@ -471,6 +477,12 @@ export default function EventModal({ event, events, transactions, initialRange, 
                 <label className="block text-sm font-bold text-subtext1 mb-1">{t('endTime')} <span className="text-red-500">*</span></label>
                 <input required type="time" name="endTime" value={formData.endTime} onChange={handleChange} className="w-full bg-surface0 border border-surface1 text-text rounded-lg p-2.5 focus:ring-1 focus:ring-accent focus:border-accent outline-none transition [color-scheme:dark] hover:border-surface2" />
               </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-bold text-subtext1 mb-1" htmlFor="arrivalLeadMinutes">Arrival before show (minutes, optional)</label>
+              <input id="arrivalLeadMinutes" type="number" min="0" max="1440" step="1" name="arrivalLeadMinutes" value={formData.arrivalLeadMinutes ?? ''} onChange={handleChange} placeholder="30" className="w-full bg-surface0 border border-surface1 text-text rounded-lg p-2.5 focus:ring-1 focus:ring-accent focus:border-accent outline-none transition hover:border-surface2" />
+              <p className="text-xs text-subtext0 mt-1">Leave blank for the default 30-minute arrival time. Enter 0 to arrive at show time.</p>
             </div>
 
             {renderLockedInput({ label: t('billingName'), name: "billingName", value: formData.billingName || '' })}

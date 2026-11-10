@@ -154,7 +154,8 @@ export default function ViewEventModal({ event, transactions, onClose, onEdit, o
               <Clock className="w-4 h-4 text-accent" />
               <div className="flex flex-col">
                 <span className="text-[10px] uppercase font-black text-subtext0">{t('date')} & {t('time')}</span>
-                <span className="text-sm font-medium">{moment.utc(event.date).format('MMMM D, YYYY')} | {event.startTime} - {event.endTime}</span>
+                <span className="text-sm font-medium">{moment.utc(event.date).format('MMMM D, YYYY')} | {event.startTime} - {event.endDate ? `${moment.utc(event.endDate).format('MMM D, YYYY')} ` : ''}{event.endTime}</span>
+                <span className="text-xs text-subtext0">Arrival: {moment(`${moment.utc(event.date).format('YYYY-MM-DD')} ${event.startTime}`, 'YYYY-MM-DD HH:mm').subtract(event.arrivalLeadMinutes ?? 30, 'minutes').format('MMM D, h:mm A')}</span>
               </div>
             </div>
             {event.billingName && (

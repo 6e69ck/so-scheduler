@@ -13,7 +13,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Choose a photo for your Hub profile picture."
+          "photosPermission": "Choose photos and videos for Hub posts or your profile picture."
         }
       ],
       [

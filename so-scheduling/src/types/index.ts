@@ -4,8 +4,10 @@ export interface EventType {
   clientName: string;
   companyName?: string;
   date: string;
+  endDate?: string | null;
   startTime: string;
   endTime: string;
+  arrivalLeadMinutes?: number | null;
   billingAddress?: string;
   location: string;
   notes: string;

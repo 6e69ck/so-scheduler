@@ -17,6 +17,7 @@ export default function PostDetailsScreen() {
   const [post, setPost] = useState<Post | null>(null);
   const [error, setError] = useState('');
   const [opening, setOpening] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [editVisible, setEditVisible] = useState(false);
   const { width, height } = useWindowDimensions();
@@ -57,9 +58,9 @@ export default function PostDetailsScreen() {
       {event.location ? <Text style={styles.eventMeta}>{event.location}</Text> : null}
       <View style={styles.openRow}><Text style={styles.openEvent}>Open show</Text><VectorIcon name="next" color={colors.accent} size={16} /></View>
     </Pressable> : null}
-    {post.attachments.length ? <View style={styles.attachments}><Text style={styles.sectionTitle}>Attachments</Text>{post.attachments.map((attachment, index) => <View key={`${attachment.url}-${index}`} style={styles.attachment}><PostAttachmentPreview attachment={attachment} onImagePress={setImageUri} onLinkPress={(url) => { if (!opening) void openAttachment(url); }} /></View>)}</View> : null}
+    {post.attachments.length ? <View style={styles.attachments}><Text style={styles.sectionTitle}>Attachments</Text>{post.attachments.map((attachment, index) => <View key={`${attachment.url}-${index}`} style={styles.attachment}><PostAttachmentPreview attachment={attachment} onImagePress={(uri) => { setImageFailed(false); setImageUri(uri); }} onLinkPress={(url) => { if (!opening) void openAttachment(url); }} /></View>)}</View> : null}
     <Modal visible={!!imageUri} animationType="fade" presentationStyle="fullScreen" onRequestClose={() => setImageUri(null)}>
-      <View style={styles.imageViewer}><Pressable accessibilityRole="button" accessibilityLabel="Close image" onPress={() => setImageUri(null)} style={styles.imageClose}><VectorIcon name="close" color={colors.text} /></Pressable>{imageUri ? <Image source={{ uri: imageUri }} style={{ width, height }} resizeMode="contain" /> : null}</View>
+      <View style={styles.imageViewer}><Pressable accessibilityRole="button" accessibilityLabel="Close image" onPress={() => setImageUri(null)} style={styles.imageClose}><VectorIcon name="close" color={colors.text} /></Pressable>{imageFailed ? <Text style={styles.authorText}>This image is unavailable.</Text> : imageUri ? <Image onError={() => setImageFailed(true)} source={{ uri: imageUri }} style={{ width, height }} resizeMode="contain" /> : null}</View>
     </Modal>
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
     {post.type === 'event' && event?.status === 'published' ? <EventCard key={event.id} event={event} responseOnly /> : null}

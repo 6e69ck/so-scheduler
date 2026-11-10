@@ -6,12 +6,12 @@
 
 ## Route summary
 
-Unless a row says Public, routes require a bearer JWT and an approved account. Admin routes additionally require `role: admin`. Error responses use JSON with an `error` message.
+Unless a row says Public, routes require a bearer JWT and an active account (legacy approved values remain compatible). Admin routes additionally require `role: admin`. Error responses use JSON with an `error` message.
 
 | Route | Access | Purpose |
 |---|---|---|
 | `GET /health` | Public | Reports API health and whether it is using MongoDB or demo memory. |
-| `POST /api/v2/auth/register` | Public | Creates a pending member account, username, and password hash. |
+| `POST /api/v2/auth/register` | Public | Creates an inactive member account, username, and password hash. |
 | `POST /api/v2/auth/login` | Public | Authenticates with email/password and returns a session token and user data. |
 | `GET /api/v2/auth/me` | Authenticated | Reads the current account. |
 | `PATCH /api/v2/users/me` | Approved | Updates editable profile fields. |
@@ -19,6 +19,7 @@ Unless a row says Public, routes require a bearer JWT and an approved account. A
 | `GET /api/v2/posts` | Approved | Lists posts. |
 | `GET /api/v2/posts/:id` | Approved | Reads one post. |
 | `POST /api/v2/posts` | Admin | Creates an info or event post, optionally linking it to an existing published event or creating one from ISO timestamps. Resolves mentions and issues notifications. |
+| `DELETE /api/v2/posts/:id` | Admin | Deletes a post and its notifications; linked shows remain. |
 | `PATCH /api/v2/posts/:id` | Admin | Edits a post and records editor/time metadata. |
 | `GET /api/v2/events` | Approved | Lists shows visible to the caller. |
 | `GET /api/v2/events/:id` | Approved | Reads show details and going/not-going/pending roster; admins also receive scheduling and financial details. Unmatched legacy RSVP values remain represented as non-user roster rows. |
@@ -33,8 +34,10 @@ Unless a row says Public, routes require a bearer JWT and an approved account. A
 | `DELETE /api/v2/push-tokens` | Approved | Removes a push token belonging to the current user. |
 | `POST /api/v2/users` | Admin | Creates a user account. |
 | `GET /api/v2/users/:id/profile` | Approved (admin may also view pending users) | Reads a safe member profile on demand, including its profile image; never returns email, phone, or birthdate. |
+| `GET /api/v2/management/users` | Admin | Lists all accounts for team/lifecycle management. |
+| `PATCH /api/v2/management/users/:id` | Admin | Updates account details, role, and active/inactive/suspended status. |
 | `GET /api/v2/users/pending` | Admin | Lists accounts awaiting approval. |
-| `PATCH /api/v2/users/:id/status` | Admin | Approves or rejects an account and can set its role. |
+| `PATCH /api/v2/users/:id/status` | Admin | Changes lifecycle status, accepting both legacy and canonical status names. |
 | `GET /api/v2/shows` | Admin | Lists V1 scheduling show documents in the V2 `shows` collection. |
 | `GET /api/v2/shows/:id` | Admin | Reads one scheduling show. |
 | `POST /api/v2/shows` | Admin | Creates a scheduling show. |
@@ -50,6 +53,11 @@ Unless a row says Public, routes require a bearer JWT and an approved account. A
 | `POST /api/v2/invoices` | Admin | Creates deposit, remaining-balance, or custom invoices. |
 | `GET /api/v2/invoices/public/:hash` | Public | Reads invoice data by public hash. |
 | `GET /api/v2/invoices/public/:hash/view` | Public | Serves the invoice view response. |
+| `POST /api/v2/uploads` | Admin | Validates a media fingerprint and prepares a direct R2 upload, or reuses an existing object. |
+| `POST /api/v2/uploads/part` | Admin | Signs a bounded multipart upload part and renews the active upload lease. |
+| `POST /api/v2/uploads/complete` | Admin | Completes and verifies uploaded media, including concurrent deduplication. |
+| `POST /api/v2/uploads/abort` | Admin | Cancels an unfinished upload. |
+| `GET /api/v2/uploads/read?key=...` | Active member | Checks object availability and returns a temporary private read URL. |
 
 The retained V1 admin terminal invoice URL remains `/{locale}/inv/{hash}` (for example `/en/inv/{hash}`); the terminal reads V1 invoices first and can fall back to V2 invoice records.
 
@@ -58,6 +66,8 @@ The retained V1 admin terminal invoice URL remains `/{locale}/inv/{hash}` (for e
 - `src/index.ts` — process entry, environment setup, MongoDB connection, and server startup.
 - `src/app.ts` — Express app, CORS/JSON setup, authentication and membership middleware, auth/profile/feed/notification/RSVP routes, and post notification delivery.
 - `src/admin-routes.ts` — show administration, V1 scheduling integration, financial records/invoices, and event detail routes.
+- `src/media-routes.ts` / `src/media-store.ts` — private R2 signing, upload metadata, hashing/deduplication coordination, and safe cleanup.
+- `src/active-show.ts` — arrival validation, Toronto-day helpers, and active-show selection.
 - `src/auth.ts` — password hashing/verification and signed token helpers.
 - `src/db.ts` — MongoDB connection and Mongoose models/collection mappings.
 - `src/types.ts` — shared user, show, post, notification, event, and store types.
@@ -71,11 +81,23 @@ The retained V1 admin terminal invoice URL remains `/{locale}/inv/{hash}` (for e
 3. **Use bearer JWT authentication with RBAC.** `resolveViewer` resolves the token subject to a current user record. `requireApproved` gates member functionality; `requireAdmin` gates account administration, show management, and financial operations. Demo identity headers are restricted to explicit non-production opt-in.
 4. **Keep API contracts framework-neutral.** The Astro site and Expo app communicate with the same JSON REST API; client-side state is hydrated from `/bootstrap` and updated with resource routes. The API stays on the VPS behind the existing Cloudflare edge; static hosting choices do not require moving database access into Workers.
 5. **Treat notifications as durable app data first.** Posts create per-user notification records; mention and `@everyone` notifications receive high priority. Expo push is an additional delivery channel, and invalid device tokens are pruned.
-6. **Fetch profile images on demand.** Batch bootstrap and event roster payloads return identifiers and names without profile-image blobs. The authenticated member-profile route returns one image only when the user opens that profile.
-7. **Keep legacy invoice access stable.** The admin terminal retains its localized invoice URL; V2 financial flows add API records without requiring the admin terminal to be retired.
+6. **Fetch profile images on demand.** Batch bootstrap and event roster payloads return identifiers and names without profile-image blobs. The authenticated member-profile route returns one image when an avatar or profile needs it.
+7. **Reuse one complete native show editor.** `ShowEditorModal` owns field definitions, validation, and presentation for New show, show-detail edits, and Home event-post creation. Native standalone Hub shows acquire scheduling-backed settings when edited; explicit end dates and registered/legacy RSVPs survive conversion. The V1 terminal remains separate and supports the optional arrival and end-date extensions.
+8. **Keep attendance targets advisory.** `capacity`/`neededPeople` describes desired staffing and never blocks a member from joining. Native response controls update immediately and revert if saving fails.
+9. **Store private media independently of the API payload.** The app computes SHA-256 incrementally and sends file bytes directly to R2, using bounded multipart chunks up to a 5 GiB file limit. The API deduplicates ready objects, keeps credentials server-side, signs reads for active members, and removes unused uploads after a one-hour grace period only when no post references them. See [R2 setup](R2_SETUP.md).
+10. **Keep legacy invoice access stable.** The admin terminal retains its localized invoice URL; V2 financial flows add API records without requiring the admin terminal to be retired.
 
 ## Operational notes
 
 - Timestamps exchanged by Hub routes use ISO 8601 strings; scheduling show date/time fields retain the V1 representation.
 - The mobile development tunnel is not the production API origin. Invoice links open the admin terminal origin, while API requests use the configured/runtime API origin.
 - MongoDB remains reachable only from the VPS API. Cloudflare Workers are not used as a MongoDB client runtime.
+
+
+## Native design and active shows
+
+Home and Shows use edge-to-edge square cards with compact author/type headers, photo avatars, bottom-of-post RSVP actions, and neutral unselected buttons. SVG icons provide consistent alignment. Home, Notifications, and Management use refresh indicators that do not displace list content. The Shows header eye switches between calendar/upcoming and period-filtered history; one Material-styled period picker handles month/year navigation.
+
+`GET /active-show` is available to all active members, prioritizing an underway arrival/show window and then today's next unfinished published performance. Draft-linked scheduling records cannot bypass Hub visibility. Operational data includes client contact, location, show and arrival times; private notes and financial details are excluded. Arrival defaults to 30 minutes before start, accepts a per-show 0–1440-minute override, and is calculated from ISO times. Home refreshes this card on focus, foreground, and every minute while focused.
+
+Review covered the API/native upload contract and show-editing/active-show paths. Regression tests cover multipart boundaries, deduplication/cleanup, missing files, arrival defaults, draft privacy, multi-day dates, and RSVP preservation. Real R2 transfers and native playback still require bucket credentials and device verification.

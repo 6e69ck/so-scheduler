@@ -4,6 +4,10 @@ Routing only. Consult at most five linked sources for a task; verify repository 
 
 ## Project features
 
+- **Native upload flow** → [Media uploads](memory/projects/so-hub-app-v2/media-uploads.md); trigger words: upload picker, hashing progress, multipart video, cancellation, missing attachment.
+- **One complete show editor** → [Shared show editor](memory/projects/so-hub-app-v2/shared-show-editor.md); trigger words: New show parity, same dialog, create/edit, all settings, standalone conversion.
+- **Active show and arrival times** → [Active show timing](memory/projects/so-hub-app-v2/active-show-arrival.md); trigger words: Home active show, client contact, maps, 30 minutes, arrivalLeadMinutes, endDate, multi-day.
+
 - **R2 uploads, deduplication, expiry** → [R2 media](memory/projects/so-api-v2/r2-media-uploads.md); trigger words: upload image/video, 5 GB, SHA-256, one hour, missing objects, storage credentials.
 
 - **Shows history and period picker** → [Show history](memory/projects/so-hub-app-v2/show-history-navigation.md); trigger words: eye toggle, past shows, monthly/yearly, period input, full-width show cards.
@@ -28,6 +32,8 @@ Routing only. Consult at most five linked sources for a task; verify repository 
 - **Astro website** → [`so-hub-site-v2`](memory/projects/so-hub-site-v2/README.md); trigger words: Astro, React islands, website mirror, media.
 
 ## Decisions
+
+- **Show arrival default** → [Arrival timing](memory/decisions/show-arrival.md); trigger words: 30 minutes before show, arrival override, zero lead.
 
 - **Show staffing is advisory** → [Staffing target](memory/decisions/advisory-show-staffing.md); trigger words: show full, capacity, RSVP reverted, wanted people, staffing guideline.
 

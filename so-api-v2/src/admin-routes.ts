@@ -1,3 +1,4 @@
+import { arrivalLead, arrivalTime, selectActiveShow, validArrivalLead } from './active-show.js';
 import { randomBytes } from 'node:crypto';
 import type { Express, Request, Response } from 'express';
 import mongoose, { Types } from 'mongoose';
@@ -17,7 +18,7 @@ export function publicEvent(event: Event, hiddenUserIds: Set<string> = new Set()
   return {
     id: event.id, title: event.title, description: event.description,
     startsAt: event.startsAt, endsAt: event.endsAt, location: event.location,
-    capacity: event.capacity, goingUserIds: visibleResponses(event.goingUserIds || [], 'going'), noUserIds: visibleResponses(event.noUserIds || [], 'no'),
+    capacity: event.capacity, arrivalLeadMinutes: event.arrivalLeadMinutes ?? null, goingUserIds: visibleResponses(event.goingUserIds || [], 'going'), noUserIds: visibleResponses(event.noUserIds || [], 'no'),
     ...(event.sourceShowId ? { sourceShowId: event.sourceShowId } : {}), status: event.status,
   };
 }
@@ -46,8 +47,16 @@ const showTimeToIso = (date: unknown, time: unknown) => {
   return final.date === day && final.time === clock ? new Date(candidate).toISOString() : null;
 };
 
+const showEndToIso = (show: Raw): string | null => {
+  const startsAt = showTimeToIso(show.date, show.startTime);
+  let endsAt = showTimeToIso(show.endDate ?? show.date, show.endTime);
+  if (!startsAt || !endsAt) return null;
+  if (!show.endDate && endsAt <= startsAt) endsAt = new Date(Date.parse(endsAt) + 86400000).toISOString();
+  return endsAt > startsAt ? endsAt : null;
+};
+
 const showFields = [
-  'show', 'clientName', 'companyName', 'date', 'startTime', 'endTime', 'location',
+  'show', 'clientName', 'companyName', 'date', 'endDate', 'startTime', 'endTime', 'arrivalLeadMinutes', 'location',
   'billingAddress', 'billingName', 'billingPhone', 'notes', 'status', 'salesAssoc',
   'clientPhone', 'clientEmail', 'totalPrice', 'gear', 'staff', 'neededPeople',
   'eventNumber', 'linkedId', 'surcharges', 'isPublished', 'publishedAt',
@@ -63,7 +72,8 @@ const showPatch = (input: Raw) => {
 };
 const validShow = (show: Raw) => !!clean(show.show) && !!iso(show.date)
   && /^\d{2}:\d{2}$/.test(clean(show.startTime)) && /^\d{2}:\d{2}$/.test(clean(show.endTime))
-  && !!showTimeToIso(show.date, show.startTime) && !!showTimeToIso(show.date, show.endTime)
+  && !!showTimeToIso(show.date, show.startTime) && !!showEndToIso(show)
+  && validArrivalLead(show.arrivalLeadMinutes)
   && ['None', 'Planning', 'Confirmed', 'Completed'].includes(show.status || 'None')
   && (show.gear === undefined || Array.isArray(show.gear))
   && (show.staff === undefined || (Array.isArray(show.staff) && show.staff.every((name: unknown) => !!clean(name))));
@@ -133,46 +143,58 @@ export function registerAdminRoutes(app: Express, context: {
     return localShows.get(id) || null;
   };
   app.get('/api/v2/active-show', async (req, res) => {
-    const user = await requireApproved(req, res);
-    if (!user) return;
-    const todayParts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit',
-    }).formatToParts(new Date());
-    const part = (type: string) => todayParts.find((item) => item.type === type)?.value || '';
-    const today = `${part('year')}-${part('month')}-${part('day')}`;
-    const dayStart = new Date(`${today}T00:00:00.000Z`);
-    const dayEnd = new Date(dayStart);
-    dayEnd.setUTCDate(dayEnd.getUTCDate() + 1);
-    const shows: Raw[] = isMongoActive()
-      ? await ShowModel.find({ date: { $gte: dayStart, $lt: dayEnd } }).sort({ date: 1, startTime: 1 }).lean() as Raw[]
-      : [...localShows.values()].filter((show) => {
-        const date = iso(show.date);
-        return date?.slice(0, 10) === today;
+    if (!await requireApproved(req, res)) return;
+    const now = new Date();
+    const today = torontoParts(now.toISOString()).date;
+    const rangeStart = new Date(`${today}T00:00:00Z`);
+    rangeStart.setUTCDate(rangeStart.getUTCDate() - 1);
+    const rangeEnd = new Date(`${today}T00:00:00Z`);
+    rangeEnd.setUTCDate(rangeEnd.getUTCDate() + 2);
+    const [shows, events, users] = await Promise.all([
+      isMongoActive()
+        ? ShowModel.find({ date: { $lt: rangeEnd }, $or: [{ date: { $gte: rangeStart } }, { endDate: { $gte: rangeStart } }] }).lean() as Promise<Raw[]>
+        : Promise.resolve([...localShows.values()].filter((show) => { const date = iso(show.date); return date && date < rangeEnd.toISOString() && (date >= rangeStart.toISOString() || (iso(show.endDate) || '') >= rangeStart.toISOString()); })),
+      isMongoActive()
+        ? EventModel.find({ status: 'published', endsAt: { $gt: now.toISOString() }, startsAt: { $lt: rangeEnd.toISOString() } }).lean() as unknown as Promise<Event[]>
+        : Promise.resolve(store.events.filter((event) => event.status === 'published' && event.endsAt > now.toISOString() && event.startsAt < rangeEnd.toISOString())),
+      allUsers(),
+    ]);
+    const candidates: (Raw & { startsAt: string; endsAt: string; arrivalAt: string })[] = [];
+    // Draft Hub visibility must also suppress fallback scheduling records.
+    const allLinks = isMongoActive()
+      ? await EventModel.find({ sourceShowId: { $in: shows.map((show) => String(show._id)) } }).select('sourceShowId').lean()
+      : store.events;
+    const linkedIds = new Set(allLinks.flatMap((event) => event.sourceShowId ? [event.sourceShowId] : []));
+    for (const event of events) {
+      const source = event.sourceShowId ? shows.find((show) => String(show._id) === event.sourceShowId) || await getShow(event.sourceShowId) : null;
+      if (source?.status === 'Completed') continue;
+      const lead = arrivalLead(event.arrivalLeadMinutes ?? source?.arrivalLeadMinutes);
+      candidates.push({
+        id: event.id, title: event.title, startsAt: event.startsAt, endsAt: event.endsAt,
+        arrivalAt: arrivalTime(event.startsAt, lead), arrivalLeadMinutes: lead,
+        status: source?.status || 'Published', location: event.location,
+        clientName: clean(source?.clientName), clientPhone: clean(source?.clientPhone), clientEmail: clean(source?.clientEmail),
+        notes: event.description || '', gear: Array.isArray(source?.gear) ? source.gear : [],
+        staff: event.goingUserIds.map((id) => users.find((user) => user.id === id && isActiveAccount(user.status))?.displayName).filter(Boolean),
+        neededPeople: event.capacity || 0,
       });
-    const users = await allUsers();
-    const aliases = (member: User) => [member.username, member.displayName, member.fullName].map(staffKey).filter(Boolean);
-    const legacyAssignmentIsUnique = (candidate: Raw) => Array.isArray(candidate.staff) && candidate.staff.some((rawName: unknown) => {
-      const name = staffKey(rawName);
-      if (!name) return false;
-      const matches = users.filter((member) => aliases(member).includes(name));
-      return matches.length === 1 && matches[0]?.id === user.id;
-    });
-    const show = shows.find((candidate) =>
-      (Array.isArray(candidate.v2GoingUserIds) && candidate.v2GoingUserIds.includes(user.id))
-      || legacyAssignmentIsUnique(candidate),
-    );
-    if (!show) return res.json({ show: null });
-    const startsAt = showTimeToIso(show.date, show.startTime);
-    let endsAt = showTimeToIso(show.date, show.endTime);
-    if (!startsAt || !endsAt) return res.json({ show: null });
-    if (endsAt <= startsAt) endsAt = new Date(Date.parse(endsAt) + 86400000).toISOString();
-    return res.json({ show: {
-      id: String(show._id), title: clean(show.show), startsAt, endsAt,
-      status: clean(show.status), location: clean(show.location),
-      clientName: clean(show.clientName), clientPhone: clean(show.clientPhone), clientEmail: clean(show.clientEmail),
-      notes: clean(show.notes), gear: Array.isArray(show.gear) ? show.gear : [],
-      staff: Array.isArray(show.staff) ? show.staff : [], neededPeople: Number(show.neededPeople) || 0,
-    } });
+    }
+    for (const show of shows) {
+      if (linkedIds.has(String(show._id)) || show.status === 'Completed' || (!show.isPublished && show.status !== 'Confirmed')) continue;
+      const startsAt = showTimeToIso(show.date, show.startTime);
+      const endsAt = showEndToIso(show);
+      if (!startsAt || !endsAt) continue;
+      const lead = arrivalLead(show.arrivalLeadMinutes);
+      candidates.push({
+        id: String(show._id), title: clean(show.show), startsAt, endsAt, arrivalAt: arrivalTime(startsAt, lead), arrivalLeadMinutes: lead,
+        status: clean(show.status), location: clean(show.location),
+        clientName: clean(show.clientName), clientPhone: clean(show.clientPhone), clientEmail: clean(show.clientEmail),
+        // Scheduling notes can contain private billing details; only public Hub
+        // descriptions are exposed to the team through the active card.
+        notes: '', gear: Array.isArray(show.gear) ? show.gear : [], staff: Array.isArray(show.staff) ? show.staff : [], neededPeople: Number(show.neededPeople) || 0,
+      });
+    }
+    return res.json({ show: selectActiveShow(candidates, now) });
   });
   const linkedFinancials = async (event: Event) => {
     const sourceId = event.sourceShowId;
@@ -202,8 +224,8 @@ export function registerAdminRoutes(app: Express, context: {
     const end = torontoParts(event.endsAt);
     const patch = {
       show: event.title, date: new Date(`${start.date}T00:00:00Z`),
-      startTime: start.time, endTime: end.time, location: event.location,
-      neededPeople: event.capacity ?? 0, v2EventId: event.id,
+      startTime: start.time, endTime: end.time, endDate: end.date === start.date ? null : new Date(`${end.date}T00:00:00Z`), location: event.location,
+      neededPeople: event.capacity ?? 0, arrivalLeadMinutes: event.arrivalLeadMinutes ?? null, v2EventId: event.id,
       staff, v2GoingUserIds: event.goingUserIds, v2NoUserIds: event.noUserIds,
     };
     if (isMongoActive()) {
@@ -226,11 +248,11 @@ export function registerAdminRoutes(app: Express, context: {
   const updateLinkedEvent = async (show: Raw, staffIds?: string[]) => {
     const showId = String(show._id);
     const startsAt = showTimeToIso(show.date, show.startTime);
-    let endsAt = showTimeToIso(show.date, show.endTime);
+    const endsAt = showEndToIso(show);
     if (!startsAt || !endsAt) return;
-    if (endsAt <= startsAt) endsAt = new Date(Date.parse(endsAt) + 86400000).toISOString();
     const patch = {
       title: show.show, startsAt, endsAt, location: show.location || '',
+      arrivalLeadMinutes: show.arrivalLeadMinutes ?? null,
       capacity: Number.isInteger(show.neededPeople) && show.neededPeople > 0 ? show.neededPeople : null,
       ...(staffIds ? { goingUserIds: staffIds, noUserIds: (show.v2NoUserIds || []).filter((id: string) => !staffIds.includes(id)) } : {}),
     };
@@ -288,14 +310,15 @@ export function registerAdminRoutes(app: Express, context: {
     }
     const linkedStaff = linkedShow ? resolveStaff(linkedShow.staff || [], await allUsers()) : null;
     if (linkedStaff?.error) return res.status(400).json({ error: linkedStaff.error });
+    if (!validArrivalLead(req.body?.arrivalLeadMinutes)) return res.status(400).json({ error: 'Arrival lead must be a whole number from 0 to 1440 minutes' });
     const title = linkedShow ? clean(linkedShow.show) : clean(req.body?.title);
     const startsAt = linkedShow ? showTimeToIso(linkedShow.date, linkedShow.startTime) : iso(req.body?.startsAt);
-    let endsAt = linkedShow ? showTimeToIso(linkedShow.date, linkedShow.endTime) : iso(req.body?.endsAt);
-    if (linkedShow && startsAt && endsAt && endsAt <= startsAt) endsAt = new Date(Date.parse(endsAt) + 86400000).toISOString();
+    const endsAt = linkedShow ? showEndToIso(linkedShow) : iso(req.body?.endsAt);
     if (!title || !startsAt || !endsAt || endsAt <= startsAt) return res.status(400).json({ error: 'Valid title, startsAt and endsAt required' });
     const event: Event = {
       id: hexId(), title, description: clean(req.body?.description), startsAt, endsAt,
       location: linkedShow ? clean(linkedShow.location) : clean(req.body?.location),
+      arrivalLeadMinutes: linkedShow ? linkedShow.arrivalLeadMinutes ?? null : req.body?.arrivalLeadMinutes ?? null,
       capacity: linkedShow ? Number.isInteger(linkedShow.neededPeople) && linkedShow.neededPeople > 0 ? linkedShow.neededPeople : null
         : Number.isInteger(req.body?.capacity) && req.body.capacity > 0 ? req.body.capacity : null,
       goingUserIds: linkedStaff?.ids || [], noUserIds: [], status: req.body?.status === 'draft' ? 'draft' : 'published',
@@ -322,6 +345,10 @@ export function registerAdminRoutes(app: Express, context: {
     if (req.body?.location !== undefined) patch.location = clean(req.body.location);
     if (req.body?.startsAt !== undefined) patch.startsAt = iso(req.body.startsAt) || '';
     if (req.body?.endsAt !== undefined) patch.endsAt = iso(req.body.endsAt) || '';
+    if (Object.hasOwn(req.body || {}, 'arrivalLeadMinutes')) {
+      if (!validArrivalLead(req.body.arrivalLeadMinutes)) return res.status(400).json({ error: 'Arrival lead must be a whole number from 0 to 1440 minutes' });
+      patch.arrivalLeadMinutes = req.body.arrivalLeadMinutes;
+    }
     if (req.body?.capacity !== undefined) patch.capacity = req.body.capacity === null ? null : req.body.capacity;
     if (req.body?.status !== undefined) patch.status = req.body.status;
     if (req.body?.sourceShowId !== undefined) {
@@ -336,16 +363,16 @@ export function registerAdminRoutes(app: Express, context: {
         if (!newlyLinkedShow) return res.status(404).json({ error: 'Linked show not found' });
         patch.title = clean(newlyLinkedShow?.show);
         const inheritedStart = showTimeToIso(newlyLinkedShow?.date, newlyLinkedShow?.startTime);
-        let inheritedEnd = showTimeToIso(newlyLinkedShow?.date, newlyLinkedShow?.endTime);
-        if (inheritedStart && inheritedEnd && inheritedEnd <= inheritedStart) inheritedEnd = new Date(Date.parse(inheritedEnd) + 86400000).toISOString();
+        const inheritedEnd = showEndToIso(newlyLinkedShow);
         patch.startsAt = inheritedStart || '';
         patch.endsAt = inheritedEnd || '';
         patch.location = clean(newlyLinkedShow?.location);
+        patch.arrivalLeadMinutes = newlyLinkedShow.arrivalLeadMinutes ?? null;
         patch.capacity = Number.isInteger(newlyLinkedShow?.neededPeople) && newlyLinkedShow.neededPeople > 0 ? newlyLinkedShow.neededPeople : null;
         const staff = resolveStaff(newlyLinkedShow.staff || [], await allUsers());
         if (staff.error) return res.status(400).json({ error: staff.error });
-        patch.goingUserIds = staff.ids;
-        patch.noUserIds = [];
+        patch.goingUserIds = req.body?.preserveResponses === true ? [...new Set([...event.goingUserIds, ...staff.ids])] : staff.ids;
+        patch.noUserIds = req.body?.preserveResponses === true ? event.noUserIds.filter((id) => !patch.goingUserIds!.includes(id)) : [];
       }
       patch.sourceShowId = id || undefined;
     }
@@ -367,6 +394,7 @@ export function registerAdminRoutes(app: Express, context: {
     if (newlyLinkedShow) {
       if (isMongoActive()) await ShowModel.updateOne({ _id: mongoId(next.sourceShowId!) }, { $set: { v2EventId: next.id } });
       else newlyLinkedShow.v2EventId = next.id;
+      if (req.body?.preserveResponses === true) await updateLinkedShow(next);
     } else await updateLinkedShow(next);
     return res.json({ event: publicEvent(next) });
   });
@@ -426,6 +454,7 @@ export function registerAdminRoutes(app: Express, context: {
       for (const field of ['clientName', 'companyName', 'clientPhone', 'clientEmail', 'totalPrice', 'salesAssoc', 'eventNumber', 'billingAddress', 'billingName', 'billingPhone', 'surcharges']) input[field] = parent[field];
     } else input.eventNumber = await nextShowNumber();
     input.date = new Date(input.date);
+    if (input.endDate) input.endDate = new Date(input.endDate);
     input._id = new Types.ObjectId();
     input.status ||= 'None';
     input.isPublished ||= false;
@@ -440,11 +469,21 @@ export function registerAdminRoutes(app: Express, context: {
     const patch = showPatch(req.body || {});
     let staffIds: string[] | undefined;
     if (patch.staff !== undefined) {
-      const staff = resolveStaff(patch.staff, await allUsers());
-      if (staff.error) return res.status(400).json({ error: staff.error });
-      staffIds = staff.ids;
-      patch.v2GoingUserIds = staff.ids;
-      patch.v2NoUserIds = (current.v2NoUserIds || []).filter((id: string) => !staff.ids.includes(id));
+      const linked = isMongoActive()
+        ? await EventModel.findOne({ sourceShowId: String(current._id) }).lean() as Event | null
+        : store.events.find((event) => event.sourceShowId === String(current._id));
+      const unchanged = Array.isArray(patch.staff) && JSON.stringify(patch.staff) === JSON.stringify(current.staff || []);
+      if (unchanged && (Array.isArray(current.v2GoingUserIds) || linked)) {
+        // Full-form saves include staff even for a billing-only edit. Preserve
+        // legacy RSVP entries which cannot be represented by registered names.
+        staffIds = current.v2GoingUserIds || linked?.goingUserIds || [];
+      } else {
+        const staff = resolveStaff(patch.staff, await allUsers());
+        if (staff.error) return res.status(400).json({ error: staff.error });
+        staffIds = staff.ids;
+      }
+      patch.v2GoingUserIds = staffIds;
+      patch.v2NoUserIds = (current.v2NoUserIds || linked?.noUserIds || []).filter((id: string) => !staffIds!.includes(id));
     }
     const currentParentId = clean(current.linkedId);
     const requestedParentId = patch.linkedId === undefined ? currentParentId : clean(patch.linkedId);
@@ -473,6 +512,7 @@ export function registerAdminRoutes(app: Express, context: {
     if (currentParentId && !requestedParentId) delete next.linkedId;
     if (!validShow(next)) return res.status(400).json({ error: 'Invalid show fields' });
     if (patch.date !== undefined) patch.date = new Date(patch.date);
+    if (patch.endDate) patch.endDate = new Date(patch.endDate);
     const update: Raw = { $set: patch };
     if (currentParentId && !requestedParentId) update.$unset = { linkedId: 1 };
     const show = isMongoActive()
@@ -508,7 +548,7 @@ export function registerAdminRoutes(app: Express, context: {
   const publicInvoice = (raw: Raw) => {
     const source = raw.snapshot || {};
     const snapshot: Raw = {};
-    for (const field of ['show', 'eventNumber', 'date', 'startTime', 'endTime', 'location', 'clientName', 'companyName', 'billingName', 'billingAddress', 'billingPhone', 'totalPrice', 'surcharges']) {
+    for (const field of ['show', 'eventNumber', 'date', 'endDate', 'startTime', 'endTime', 'location', 'clientName', 'companyName', 'billingName', 'billingAddress', 'billingPhone', 'totalPrice', 'surcharges']) {
       if (source[field] !== undefined) snapshot[field] = source[field];
     }
     const base = Number(source.totalPrice) || 0;

@@ -22,7 +22,8 @@ function withResponse(detail: EventDetails, user: User, response: 'going' | 'no'
   const withoutUser = (members: RosterMember[]) => members.filter((item) => item.id !== user.id);
   return {
     ...detail,
-    event: { ...detail.event,
+    event: {
+      ...detail.event,
       goingUserIds: [...detail.event.goingUserIds.filter((id) => id !== user.id), ...(response === 'going' ? [user.id] : [])],
       noUserIds: [...detail.event.noUserIds.filter((id) => id !== user.id), ...(response === 'no' ? [user.id] : [])],
     },
@@ -92,7 +93,8 @@ export default function EventDetailsScreen() {
     <Text style={styles.title}>{event.title}</Text>
     <View style={styles.metaCard}>
       <Text style={styles.metaLabel}>WHEN</Text><Text style={styles.metaValue}>{starts.toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</Text>
-      <Text style={styles.metaValue}>{starts.toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' })} – {ends.toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' })}</Text>
+      <Text style={styles.metaValue}>Arrival · {new Date(starts.getTime() - (event.arrivalLeadMinutes ?? 30) * 60_000).toLocaleString('en-CA', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</Text>
+      <Text style={styles.metaValue}>Show · {starts.toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' })} – {ends.toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' })}</Text>
       <View style={styles.divider} /><Text style={styles.metaLabel}>WHERE</Text><Text style={styles.metaValue}>{event.location}</Text>
     </View>
     {event.description ? <Text style={styles.description}>{event.description}</Text> : null}
@@ -112,5 +114,5 @@ const styles = StyleSheet.create({
   metaCard: { backgroundColor: colors.panel, borderColor: colors.line, borderWidth: 1, borderRadius: 6, padding: 12 }, metaLabel: { color: colors.muted, fontSize: 11, fontWeight: '600', marginBottom: 5 }, metaValue: { color: colors.text, fontSize: 14, lineHeight: 20 }, divider: { height: 1, backgroundColor: colors.line, marginVertical: 12 },
   description: { color: colors.muted, fontSize: 14, lineHeight: 20, marginTop: 12 }, responseHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', marginTop: 14, marginBottom: 7 }, count: { color: colors.muted, fontSize: 12 },
   actions: { flexDirection: 'row', gap: 8 }, choice: { flex: 1, height: 44, borderRadius: 5, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' }, choiceActive: { backgroundColor: colors.accent, borderColor: colors.accent }, choiceNo: { backgroundColor: colors.danger, borderColor: colors.danger }, choiceNoOutline: { borderColor: colors.line }, choiceText: { color: colors.text, fontSize: 14, fontWeight: '600' }, choiceTextActive: { color: colors.accentInk }, error: { color: colors.danger, fontSize: 13, marginTop: 12 }, button: { backgroundColor: colors.panelAlt, paddingHorizontal: 22, paddingVertical: 11, borderRadius: 5, marginTop: 14 }, buttonText: { color: colors.text },
-  memberGroup: { borderBottomWidth: 1, borderBottomColor: colors.line }, memberHeading: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, memberHeadingText: { color: colors.text, fontSize: 14, fontWeight: '600' }, memberRow: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 8, minHeight: 44 }, memberAvatar: { height: 25, width: 25, borderRadius: 13, backgroundColor: colors.panelAlt, alignItems: 'center', justifyContent: 'center' }, memberInitial: { color: colors.accent, fontSize: 12 }, memberName: { color: colors.muted, fontSize: 13, flex: 1 }, empty: { color: colors.muted, fontSize: 12, paddingBottom: 12 }, choiceContent: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  memberGroup: { borderBottomWidth: 1, borderBottomColor: colors.line }, memberHeading: { minHeight: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, memberHeadingText: { color: colors.text, fontSize: 14, fontWeight: '600' }, memberRow: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 4, minHeight: 24 }, memberAvatar: { height: 25, width: 25, borderRadius: 13, backgroundColor: colors.panelAlt, alignItems: 'center', justifyContent: 'center' }, memberInitial: { color: colors.accent, fontSize: 12 }, memberName: { color: colors.muted, fontSize: 13, flex: 1 }, empty: { color: colors.muted, fontSize: 12, paddingBottom: 12 }, choiceContent: { flexDirection: 'row', alignItems: 'center', gap: 7 },
 });

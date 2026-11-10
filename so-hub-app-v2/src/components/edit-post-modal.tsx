@@ -1,3 +1,4 @@
+import { MediaAttachmentInput } from './media-attachment-input';
 import { AddAttachmentButton } from './add-attachment-button';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -11,6 +12,8 @@ export function EditPostModal({ post, visible, onClose, onSave, onDelete, users 
   const [title, setTitle] = useState(post.title);
   const [description, setDescription] = useState(post.description);
   const [body, setBody] = useState(post.body);
+  const [uploadCount, setUploadCount] = useState(0);
+  const uploadBusy = (busy: boolean) => setUploadCount((count) => Math.max(0, count + (busy ? 1 : -1)));
   const [attachments, setAttachments] = useState<PostAttachment[]>(post.attachments);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -22,6 +25,7 @@ export function EditPostModal({ post, visible, onClose, onSave, onDelete, users 
     return () => { show.remove(); hide.remove(); };
   }, []);
   async function save() {
+    if (uploadCount) { setError('Wait for uploads to finish.'); return; }
     if (!title.trim() || !body.trim()) { setError('Title and body are required.'); return; }
     if (attachments.some((item) => !item.url.trim())) { setError('Each attachment needs a URL.'); return; }
     setBusy(true); setError('');
@@ -38,9 +42,9 @@ export function EditPostModal({ post, visible, onClose, onSave, onDelete, users 
       } },
     ]);
   }
-  return <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+  return <Modal visible={visible} animationType="slide" onRequestClose={() => { if (!uploadCount) onClose(); }}>
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}><KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={styles.header}><Text style={styles.headerTitle}>Edit post</Text><Pressable accessibilityRole="button" accessibilityLabel="Close editor" onPress={onClose} style={styles.close}><VectorIcon name="close" color={colors.text} /></Pressable></View>
+      <View style={styles.header}><Text style={styles.headerTitle}>Edit post</Text><Pressable accessibilityRole="button" accessibilityLabel="Close editor" onPress={() => { if (!uploadCount) onClose(); }} style={styles.close}><VectorIcon name="close" color={colors.text} /></Pressable></View>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Field label="Title" value={title} onChangeText={setTitle} placeholder="Post title" />
         <Text style={styles.label}>Short description</Text><MentionTextInput style={styles.input} value={description} onChangeText={setDescription} placeholder="Optional summary" users={users} />
@@ -48,15 +52,15 @@ export function EditPostModal({ post, visible, onClose, onSave, onDelete, users 
         <Text style={styles.label}>Attachments</Text>
         {attachments.map((item, index) => <View key={`${index}-${item.type}`} style={styles.attachmentRow}>
           <Text style={styles.label}>{item.type === 'link' ? 'Link attachment' : item.type === 'image' ? 'Image attachment' : 'Video attachment'}</Text>
-          <Field label={`Attachment ${index + 1} URL`} value={item.url} onChangeText={(url) => setAttachments((all) => all.map((attachment, current) => current === index ? { ...attachment, url } : attachment))} placeholder="https://…" />
+          <MediaAttachmentInput attachment={item} disabled={busy || uploadCount > 0} onBusyChange={uploadBusy} onChange={(url) => setAttachments((all) => all.map((attachment, current) => current === index ? { ...attachment, url } : attachment))} />
           <Field label="Display name (optional)" value={item.title || ''} onChangeText={(title) => setAttachments((all) => all.map((attachment, current) => current === index ? { ...attachment, title } : attachment))} placeholder="Attachment name" />
-          <Pressable accessibilityRole="button" onPress={() => setAttachments((all) => all.filter((_, current) => current !== index))} style={styles.removeAttachment}><Text style={styles.removeText}>Remove attachment</Text></Pressable>
+          <Pressable accessibilityRole="button" disabled={busy || uploadCount > 0} onPress={() => setAttachments((all) => all.filter((_, current) => current !== index))} style={styles.removeAttachment}><Text style={styles.removeText}>Remove attachment</Text></Pressable>
         </View>)}
-        {attachments.length < 20 ? <AddAttachmentButton disabled={busy} onAdd={(type) => setAttachments((all) => [...all, { type, url: '' }])} /> : null}
-        <Pressable accessibilityRole="button" disabled={busy} onPress={confirmDelete} style={[styles.deleteButton, busy && styles.disabled]}><Text style={styles.removeText}>Delete post</Text></Pressable>
+        {attachments.length < 20 ? <AddAttachmentButton disabled={busy || uploadCount > 0} onAdd={(type) => setAttachments((all) => [...all, { type, url: '' }])} /> : null}
+        <Pressable accessibilityRole="button" disabled={busy || uploadCount > 0} onPress={confirmDelete} style={[styles.deleteButton, busy && styles.disabled]}><Text style={styles.removeText}>Delete post</Text></Pressable>
         {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
       </ScrollView>
-      <Pressable accessibilityRole="button" accessibilityLabel="Save post" disabled={busy} onPress={() => { void save(); }} style={[styles.saveFab, keyboardVisible && styles.saveFabCompact, busy && styles.disabled]}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Save post" disabled={busy || uploadCount > 0} onPress={() => { void save(); }} style={[styles.saveFab, keyboardVisible && styles.saveFabCompact, busy && styles.disabled]}>
         {busy ? <ActivityIndicator color={colors.accentInk} size="small" /> : <VectorIcon name="save" color={colors.accentInk} size={keyboardVisible ? 19 : 22} />}
       </Pressable>
     </KeyboardAvoidingView></SafeAreaView>

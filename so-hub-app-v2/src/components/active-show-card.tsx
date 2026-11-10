@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ActiveShow, User } from '../lib/data';
 import { colors } from './theme';
 import { VectorIcon } from './vector-icon';
@@ -17,12 +17,22 @@ export function ActiveShowCard({ show, currentUser }: { show: ActiveShow; curren
   const identity = new Set([currentUser.displayName, currentUser.fullName, currentUser.email?.split('@')[0]].map((name) => name?.trim().toLocaleLowerCase('en-CA')).filter(Boolean));
   const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(show.location || show.title)}`;
   const start = new Date(show.startsAt);
+  const arrivalAt = show.arrivalAt || new Date(start.getTime() - (show.arrivalLeadMinutes ?? 30) * 60_000).toISOString();
+  const arrival = new Date(arrivalAt);
+  const arrivalLabel = `${arrival.toDateString() !== start.toDateString() ? `${arrival.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })} · ` : ''}${clock(arrivalAt)}`;
+  async function openMap() {
+    const destination = encodeURIComponent(show.location || show.title);
+    const nativeUrl = Platform.OS === 'ios' ? `maps://?q=${destination}` : `geo:0,0?q=${destination}`;
+    try { await Linking.openURL(nativeUrl); }
+    catch { await Linking.openURL(mapUrl).catch(() => {}); }
+  }
 
   return <View style={styles.card}>
     <View style={styles.header}><View style={styles.liveMark} /><Text style={styles.kicker}>Active show</Text><Text style={styles.status}>{show.status}</Text></View>
     <Text style={styles.title}>{show.title}</Text>
-    <Text style={styles.schedule}>{start.toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric' })} · {clock(show.startsAt)} – {clock(show.endsAt)}</Text>
-    {show.location ? <View style={styles.row}><View style={styles.flex}><Text style={styles.label}>Location</Text><Text style={styles.value}>{show.location}</Text></View><Action label="Map" onPress={() => { void Linking.openURL(mapUrl).catch(() => {}); }} /></View> : null}
+    <Text style={styles.schedule}>{start.toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric' })}</Text>
+    <View style={styles.timing}><View style={styles.timeBlock}><Text style={styles.label}>ARRIVAL</Text><Text style={styles.timeValue}>{arrivalLabel}</Text></View><View style={styles.timeBlock}><Text style={styles.label}>SHOW</Text><Text style={styles.timeValue}>{clock(show.startsAt)} – {clock(show.endsAt)}</Text></View></View>
+    {show.location ? <View style={styles.row}><View style={styles.flex}><Text style={styles.label}>Location</Text><Text style={styles.value}>{show.location}</Text></View><Action label="Open map" onPress={() => { void openMap(); }} /></View> : null}
     {show.clientName || show.clientPhone || show.clientEmail ? <View style={styles.contact}>
       <Text style={styles.label}>Client contact</Text>
       {show.clientName ? <Text style={styles.value}>{show.clientName}</Text> : null}
@@ -51,6 +61,7 @@ function Action({ label, onPress }: { label: string; onPress: () => void }) {
 
 const styles = StyleSheet.create({
   card: { backgroundColor: colors.panel, padding: 12, marginBottom: 10 },
+  timing: { flexDirection: 'row', gap: 20, marginTop: 12 }, timeBlock: { flex: 1 }, timeValue: { color: colors.text, fontSize: 18, fontWeight: '600', marginTop: 3 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 6 }, liveMark: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.accent },
   kicker: { color: colors.accent, fontSize: 12, fontWeight: '700', flex: 1 }, status: { color: colors.muted, fontSize: 11 },
   title: { color: colors.text, fontSize: 18, fontWeight: '700', marginTop: 6 }, schedule: { color: colors.muted, fontSize: 13, marginTop: 4 },

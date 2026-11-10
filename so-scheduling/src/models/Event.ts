@@ -5,8 +5,10 @@ export interface IEvent extends mongoose.Document {
   clientName: string;
   companyName: string;
   date: Date;
+  endDate?: Date | null;
   startTime: string; // 24h format like 10:00
   endTime: string;   // 24h format like 10:15
+  arrivalLeadMinutes?: number | null;
   location: string;
   billingAddress?: string;
   notes: string;
@@ -32,8 +34,10 @@ const EventSchema = new mongoose.Schema<IEvent>({
   clientName: { type: String, default: '' },
   companyName: { type: String, default: '' },
   date: { type: Date, required: true },
+  endDate: { type: Date, default: null },
   startTime: { type: String, required: true },
   endTime: { type: String, required: true },
+  arrivalLeadMinutes: { type: Number, default: null, min: 0, max: 1440, validate: { validator: (value: number | null) => value === null || Number.isInteger(value), message: 'Arrival lead must be a whole number' } },
   billingAddress: { type: String, default: '' },
   billingName: { type: String, default: '' },
   billingPhone: { type: String, default: '' },

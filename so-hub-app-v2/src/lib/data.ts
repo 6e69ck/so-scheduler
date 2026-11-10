@@ -9,22 +9,23 @@ export type User = {
 export type Event = {
   id: string; title: string; description: string; startsAt: string; endsAt: string;
   location: string; capacity: number | null; goingUserIds: string[]; noUserIds: string[];
-  sourceShowId?: string; status: string;
+  sourceShowId?: string; status: string; arrivalLeadMinutes?: number | null;
 };
-export type CreateEventInput = Pick<Event, 'title' | 'description' | 'startsAt' | 'endsAt' | 'location' | 'capacity'> | { sourceShowId: string; description?: string };
+export type CreateEventInput = Pick<Event, 'title' | 'description' | 'startsAt' | 'endsAt' | 'location' | 'capacity' | 'arrivalLeadMinutes'> & { status?: string } | { sourceShowId: string; description?: string; status?: string };
 export type RosterMember = { id: string; username: string; displayName: string; pfp?: string | null; isRegistered?: boolean };
 export type MemberProfile = { id: string; username: string; displayName: string; description: string; pfp: string | null };
 export type Show = {
   _id: string; show: string; clientName: string; companyName: string; date: string;
-  startTime: string; endTime: string; location: string; billingAddress: string;
+  startTime: string; endTime: string; endDate?: string | null; location: string; billingAddress: string;
   billingName: string; billingPhone: string; notes: string;
   status: 'None' | 'Planning' | 'Confirmed' | 'Completed'; salesAssoc: string;
   clientPhone: string; clientEmail: string; totalPrice: number; gear: string[];
   staff: string[]; neededPeople: number; eventNumber?: number; linkedId?: string | null; v2EventId?: string | null;
+  arrivalLeadMinutes?: number | null;
   surcharges: { name: string; value: string }[]; isPublished: boolean; publishedAt?: string | null;
 };
 export type ActiveShow = {
-  id: string; title: string; startsAt: string; endsAt: string; status: string; location: string;
+  id: string; title: string; startsAt: string; endsAt: string; arrivalAt?: string; arrivalLeadMinutes?: number; status: string; location: string;
   clientName: string; clientPhone: string; clientEmail: string; notes: string;
   gear: string[]; staff: string[]; neededPeople: number;
 };

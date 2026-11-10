@@ -73,12 +73,16 @@ export default function CalendarView({ events, onEditEvent, onCreateEvent, onVie
     const day = d.getUTCDate();
     const [startH, startM] = e.startTime.split(':').map(Number);
     const [endH, endM] = e.endTime.split(':').map(Number);
+    const endDate = e.endDate ? new Date(e.endDate) : d;
+    const start = new Date(year, month, day, startH, startM);
+    const end = new Date(endDate.getUTCFullYear(), endDate.getUTCMonth(), endDate.getUTCDate(), endH, endM);
+    if (!e.endDate && end <= start) end.setDate(end.getDate() + 1);
     
     return {
       id: e._id,
       title: e.show,
-      start: new Date(year, month, day, startH, startM),
-      end: new Date(year, month, day, endH, endM),
+      start,
+      end,
       resource: e,
     };
   });

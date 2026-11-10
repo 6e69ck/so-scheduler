@@ -54,7 +54,7 @@ test('member cannot publish; admin publication generates notification', async ()
   assert.equal(notifications.notifications[0].priority, 'high');
 });
 
-test('self-registration stays pending until admin approval', async () => {
+test('admin-created accounts stay inactive until approval', async () => {
   const body = JSON.stringify({ username: 'newmember', displayName: 'New Member', fullName: 'New Member' });
   const anonymous = await fetch(`${base}/api/v2/users`, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body,
@@ -70,7 +70,7 @@ test('self-registration stays pending until admin approval', async () => {
   assert.equal(result.status, 201);
   const { user } = await result.json() as any;
   assert.match(user.id, /^[0-9a-f]{8}$/);
-  assert.equal(user.status, 'pending');
+  assert.equal(user.status, 'inactive');
   const knownPassword = await fetch(`${base}/api/v2/auth/login`, {
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ email: user.email, password: 'password123' }),
@@ -84,7 +84,7 @@ test('self-registration stays pending until admin approval', async () => {
     body: JSON.stringify({ status: 'approved' }),
   });
   assert.equal(approved.status, 200);
-  assert.equal(((await approved.json()) as any).user.status, 'approved');
+  assert.equal(((await approved.json()) as any).user.status, 'active');
 });
 
 test('production requires an explicit JWT secret after environment loading', () => {
@@ -222,8 +222,15 @@ test('user can register with email, name, gender, birthdate, and authenticate wi
   const bootstrapRes = await fetch(`${base}/api/v2/bootstrap`, {
     headers: { authorization: `Bearer ${loginData.token}` },
   });
-  assert.equal(bootstrapRes.status, 200);
-  const bootstrapData = await bootstrapRes.json() as any;
+  assert.equal(bootstrapRes.status, 403);
+  assert.equal(meData.user.status, 'inactive');
+  const approval = await fetch(`${base}/api/v2/users/${regData.user.id}/status`, {
+    method: 'PATCH', headers: { 'content-type': 'application/json', ...bearer(adminToken) }, body: JSON.stringify({ status: 'active' }),
+  });
+  assert.equal(approval.status, 200);
+  const approvedBootstrap = await fetch(`${base}/api/v2/bootstrap`, { headers: bearer(loginData.token) });
+  assert.equal(approvedBootstrap.status, 200);
+  const bootstrapData = await approvedBootstrap.json() as any;
   assert.equal(bootstrapData.currentUser.id, regData.user.id);
 });
 
@@ -261,7 +268,7 @@ test('event details keep show and finance private while admin edits remain linke
   assert.equal(JSON.stringify(memberList).includes('Private Client'), false);
   const memberBootstrap = await (await fetch(`${base}/api/v2/bootstrap`, { headers: bearer(memberToken) })).json() as any;
   assert.equal(JSON.stringify(memberBootstrap.events).includes('Private Client'), false);
-  assert.ok(memberBootstrap.users.every((user: any) => Object.keys(user).every((key) => ['id', 'displayName', 'pfp'].includes(key))));
+  assert.ok(memberBootstrap.users.every((user: any) => Object.keys(user).every((key) => ['id', 'username', 'displayName'].includes(key))));
   assert.equal(memberBootstrap.currentUser.email, 'maya@soaringeagles.ca');
 
   const transactionResponse = await fetch(`${base}/api/v2/transactions`, {

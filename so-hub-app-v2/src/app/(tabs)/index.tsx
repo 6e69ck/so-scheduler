@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, AppState, Pressable, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { PostCard, Screen } from '../../components/ui';
 import { colors } from '../../components/theme';
@@ -32,8 +32,12 @@ export default function HomeScreen() {
 
   useFocusEffect(useCallback(() => {
     void refreshHome().catch(() => {});
-    return undefined;
-  }, [refreshHome]));
+    let active = true;
+    const updateActive = () => { void getActiveShow().then((show) => { if (active) setActiveShow(show); }).catch(() => {}); };
+    const timer = setInterval(updateActive, 60_000);
+    const subscription = AppState.addEventListener('change', (state) => { if (state === 'active') updateActive(); });
+    return () => { active = false; clearInterval(timer); subscription.remove(); };
+  }, [refreshHome, getActiveShow]));
 
   return (
     <View style={styles.container}>
