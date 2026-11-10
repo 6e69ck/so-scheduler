@@ -2,3 +2,6 @@ packages:
   - "so-scheduling"
   - "so-scheduling-viewer"
   - "so-hub"
+  - "so-api-v2"
+  - "so-hub-app-v2"
+  - "so-hub-site-v2"

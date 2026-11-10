@@ -9,6 +9,10 @@
       "cache": false,
       "persistent": true
     },
+    "start:tunnel": {
+      "cache": false,
+      "persistent": true
+    },
     "lint": {
       "dependsOn": ["^build"]
     }

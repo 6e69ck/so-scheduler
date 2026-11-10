@@ -9,7 +9,9 @@
     "userInterfaceStyle": "dark",
     "plugins": [
       "expo-router",
-      "expo-status-bar"
+      "expo-status-bar",
+      ["expo-image-picker", { "photosPermission": "Choose a photo for your Hub profile picture." }],
+      ["expo-notifications", { "defaultChannel": "default", "color": "#55d6a2" }]
     ],
     "experiments": {
       "typedRoutes": true

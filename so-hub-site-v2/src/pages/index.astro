@@ -1,0 +1,43 @@
+---
+import '../styles/global.css';
+import HubPrototype from '../components/HubPrototype';
+const apiBase = import.meta.env.PUBLIC_API_BASE_URL || '';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b1716" />
+    <meta name="description" content="Soaring Eagles member hub prototype" />
+    <title>Soaring Eagles · Hub V2</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  </head>
+  <body class="shell-grid min-h-screen">
+    <div class="mx-auto max-w-[1500px]">
+      <header class="border-b border-white/10 px-5 py-4 md:px-10 lg:px-14">
+        <div class="flex items-center justify-between gap-4">
+          <a href="/" aria-label="Soaring Eagles home" class="flex items-center gap-3 no-underline">
+            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-[#d4f463] text-[#0c1c19] shadow-[0_0_28px_rgba(212,244,99,.15)]"><span class="font-[Outfit] text-xl font-extrabold">S</span></div>
+            <div class="leading-tight"><div class="font-[Outfit] text-base font-bold tracking-tight text-[#f5f4ed]">SOARING EAGLES</div><div class="text-[10px] font-bold tracking-[.22em] text-[#9eafac]">MEMBER HUB</div></div>
+          </a>
+          <span class="rounded-full border border-[#d4f463]/25 bg-[#d4f463]/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.16em] text-[#d4f463]">V2 Prototype</span>
+        </div>
+      </header>
+      <main>
+        <div class="px-5 pt-8 pb-5 md:px-10 md:pt-12 lg:px-14">
+          <div class="max-w-4xl">
+            <p class="mb-3 text-[11px] font-bold uppercase tracking-[.32em] text-[#d4f463]">Your team, in motion</p>
+            <h1 class="font-[Outfit] text-[clamp(2.3rem,5vw,4.8rem)] font-semibold leading-[.98] tracking-[-.06em] text-[#f5f4ed]">Everything happening<br /><span class="text-[#9eafac]">with the Eagles.</span></h1>
+            <p class="mt-5 max-w-xl text-sm leading-6 text-[#9eafac] md:text-base">Shows, updates, and your place on the team—together in one space.</p>
+          </div>
+        </div>
+        <HubPrototype apiBase={apiBase} client:load />
+      </main>
+      <footer class="hidden border-t border-white/10 px-10 py-6 text-xs text-[#70827e] md:block lg:px-14">Soaring Eagles · Hub V2 prototype · Sample content</footer>
+    </div>
+  </body>
+</html>
