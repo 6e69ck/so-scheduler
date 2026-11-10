@@ -1,0 +1,71 @@
+import { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { safeStorage } from './storage';
+import { API_URL, type ActiveShow, type Bootstrap, type Event, type EventDetails, type Invoice, type Post, type Show, type Transaction } from './data';
+import { ApiClient } from './api-client';
+import { HubSession, type NewPost, type Registration } from './session';
+import { AuthModal } from '../components/auth-modal';
+import { colors } from '../components/theme';
+
+type HubContextValue = Bootstrap & {
+  mode: 'api'; token: string; isAuthenticated: boolean;
+  login: (email: string, password: string) => Promise<void>;
+  register: (params: Registration) => Promise<void>;
+  logout: () => Promise<void>; promptAuth: () => void;
+  rsvp: (eventId: string, response: 'going' | 'no') => Promise<void>;
+  createPost: (params: NewPost) => Promise<void>;
+  postDetails: (postId: string) => Promise<Post>;
+  getActiveShow: () => Promise<ActiveShow | null>;
+  listShows: () => Promise<Show[]>;
+  refresh: () => Promise<void>;
+  eventDetails: (eventId: string) => Promise<EventDetails>;
+  createEvent: (params: Pick<Event, 'title' | 'description' | 'startsAt' | 'endsAt' | 'location' | 'capacity'>) => Promise<Event>;
+  updateEvent: (eventId: string, patch: Partial<Event>) => Promise<Event>;
+  deleteEvent: (eventId: string) => Promise<void>;
+  updateShow: (showId: string, patch: Partial<Show>) => Promise<Show>;
+  createTransaction: (params: Omit<Transaction, '_id'>) => Promise<Transaction>;
+  updateTransaction: (id: string, patch: Partial<Transaction>) => Promise<Transaction>;
+  deleteTransaction: (id: string) => Promise<void>;
+  createInvoice: (params: { eventId: string; type: string; customLineItems?: { description: string; amount: number }[]; customTotal?: number }) => Promise<Invoice>;
+};
+const HubContext = createContext<HubContextValue | null>(null);
+
+export function HubProvider({ children }: { children: React.ReactNode }) {
+  const [session] = useState(() => new HubSession(new ApiClient(API_URL), safeStorage));
+  const state = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getSnapshot);
+  useEffect(() => { void session.restore(); }, [session]);
+
+  // Protected routes are never mounted until bootstrap confirms approved API access.
+  if (state.status === 'authenticated') {
+    return <HubContext.Provider value={{
+      ...state.data, mode: 'api', token: state.token, isAuthenticated: true,
+      login: session.login, register: session.register, logout: session.logout,
+      promptAuth: () => { void session.logout(); }, rsvp: session.rsvp, createPost: session.createPost,
+      postDetails: session.postDetails, getActiveShow: session.getActiveShow, listShows: session.listShows, refresh: session.refresh,
+      eventDetails: session.eventDetails, createEvent: session.createEvent, updateEvent: session.updateEvent,
+      deleteEvent: session.deleteEvent, updateShow: session.updateShow,
+      createTransaction: session.createTransaction, updateTransaction: session.updateTransaction,
+      deleteTransaction: session.deleteTransaction, createInvoice: session.createInvoice,
+    }}>{children}</HubContext.Provider>;
+  }
+  if (state.status === 'signedOut') return <View style={styles.screen}><AuthModal visible onLogin={session.login} onRegister={session.register} notice={state.message} /></View>;
+  if (state.status === 'loading') return <View style={styles.screen}><ActivityIndicator color={colors.accent} /><Text style={styles.text}>Checking your session…</Text></View>;
+  return <View style={styles.screen}>
+    <Text accessibilityRole="header" style={styles.title}>Unable to verify access</Text>
+    <Text accessibilityRole="alert" style={styles.text}>{state.message}</Text>
+    <Pressable accessibilityRole="button" onPress={() => { void session.restore(); }} style={styles.button}><Text style={styles.buttonText}>Retry</Text></Pressable>
+    <Pressable accessibilityRole="button" onPress={() => { void session.logout(); }} style={styles.button}><Text style={styles.buttonText}>Back to sign in</Text></Pressable>
+  </View>;
+}
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background, padding: 24, justifyContent: 'center', alignItems: 'center' },
+  title: { color: colors.text, fontSize: 18, fontWeight: '600' },
+  text: { color: colors.muted, fontSize: 14, lineHeight: 21, textAlign: 'center', marginTop: 12 },
+  button: { minHeight: 44, minWidth: 160, padding: 12, marginTop: 12, backgroundColor: colors.panelAlt, borderRadius: 4, alignItems: 'center' },
+  buttonText: { color: colors.accent, fontSize: 14 },
+});
+export function useHub() {
+  const value = useContext(HubContext);
+  if (!value) throw new Error('Authenticated HubProvider is missing');
+  return value;
+}

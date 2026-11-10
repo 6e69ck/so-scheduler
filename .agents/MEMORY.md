@@ -1,0 +1,23 @@
+# Workspace memory index
+
+Routing only. Consult at most five linked sources for a task; verify repository state before relying on implementation claims. Detailed project/decision facts are provenance-tagged and dated.
+
+## Project features
+
+- **API, auth, schemas, migration, development relay** → [`so-api-v2`](memory/projects/so-api-v2/README.md); trigger words: Express, Mongo, JWT, schema, V1, Show, invoice, transaction, import, relay.
+- **Shared Hub product behavior** → [`so-hub-v2`](memory/projects/so-hub-v2/README.md); trigger words: posts, events, RSVP, notifications, mentions, calendar, palette.
+- **Native app behavior and UX** → [`so-hub-app-v2`](memory/projects/so-hub-app-v2/README.md); trigger words: Expo, React Native, login flash, event details, admin controls, profile, calendar collapse, design.
+- **Astro website** → [`so-hub-site-v2`](memory/projects/so-hub-site-v2/README.md); trigger words: Astro, React islands, website mirror, media.
+
+## Decisions
+
+- **Separate v2 projects and preserve v1** → [`v2-project-isolation.md`](memory/decisions/v2-project-isolation.md); trigger words: v1, v2, migrate, break, preserve.
+- **V2 schema extends V1** → [`v2-schema-compatibility.md`](memory/decisions/v2-schema-compatibility.md); trigger words: schema, V1 Event, Show, compatibility.
+- **Native-first design; website back-port later** → [`native-first.md`](memory/decisions/native-first.md); trigger words: native, website, back-port, design.
+- **Initial one-time V1 data copy** → [`initial-v1-copy.md`](memory/decisions/initial-v1-copy.md); trigger words: import, migration, prod, v2 database.
+
+## Active context and logs
+
+- Current task context: [`active.md`](memory/context/active.md).
+- Daily log: [`2026-11-10.md`](memory/2026-11-10.md).
+- Frozen pre-reorganization docs and context: [`archive`](archive/).

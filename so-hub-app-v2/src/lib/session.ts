@@ -1,0 +1,149 @@
+import type { ActiveShow, Bootstrap, Event, EventDetails, Invoice, Post, Show, Transaction } from './data';
+import { ApiClient, ApiError } from './api-client';
+
+export const TOKEN_KEY = 'so_hub_token';
+const USER_KEY = 'so_hub_user'; // Remove obsolete cached profiles; never use them to grant access.
+export type SessionState =
+  | { status: 'loading' }
+  | { status: 'signedOut'; message?: string }
+  | { status: 'error'; message: string }
+  | { status: 'authenticated'; token: string; data: Bootstrap };
+export type Registration = { email: string; password: string; fullName: string; gender: string; birthdate: string };
+export type NewPost = { type: 'info' | 'event'; title: string; description?: string; body: string; eventId?: string; event?: { startsAt: string; endsAt: string; location: string; capacity?: number | null } };
+type Storage = { getItem(key: string): Promise<string | null>; setItem(key: string, value: string): Promise<void>; removeItem(key: string): Promise<void> };
+
+export class HubSession {
+  private state: SessionState = { status: 'loading' };
+  private revision = 0;
+  private writes: Promise<void> = Promise.resolve();
+  private listeners = new Set<() => void>();
+  constructor(private api: ApiClient, private storage: Storage) {}
+  getSnapshot = () => this.state;
+  subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
+  private update(state: SessionState) { this.state = state; this.listeners.forEach((listener) => listener()); }
+  private save(token: string | null, revision: number) {
+    this.writes = this.writes.catch(() => {}).then(async () => {
+      if (revision !== this.revision) return;
+      if (token) await this.storage.setItem(TOKEN_KEY, token);
+      else await this.storage.removeItem(TOKEN_KEY);
+      await this.storage.removeItem(USER_KEY);
+    });
+    return this.writes;
+  }
+  private async failure(error: unknown, revision: number) {
+    if (revision !== this.revision) return;
+    const message = error instanceof Error ? error.message : 'Unable to verify your session.';
+    if (error instanceof ApiError && [401, 403].includes(error.status)) {
+      this.update({ status: 'signedOut', message: error.status === 401 ? 'Your session expired. Please sign in again.' : message });
+      await this.save(null, revision);
+    } else this.update({ status: 'error', message });
+  }
+
+  restore = async () => {
+    const revision = ++this.revision;
+    this.update({ status: 'loading' });
+    try {
+      await this.writes;
+      const token = await this.storage.getItem(TOKEN_KEY);
+      if (revision !== this.revision) return;
+      if (!token || token.startsWith('mock_')) {
+        await this.save(null, revision);
+        if (revision === this.revision) this.update({ status: 'signedOut' });
+        return;
+      }
+      const data = await this.api.bootstrap(token);
+      if (revision === this.revision) this.update({ status: 'authenticated', token, data });
+    } catch (error) { await this.failure(error, revision); }
+  };
+
+  private async authenticate(path: string, body: unknown) {
+    const revision = ++this.revision;
+    try {
+      const response = await this.api.request<{ token: string }>(path, { method: 'POST', body });
+      if (!response.token || typeof response.token !== 'string') throw new ApiError('The API did not return a session token.');
+      const data = await this.api.bootstrap(response.token);
+      if (revision !== this.revision) return;
+      await this.save(response.token, revision);
+      if (revision === this.revision) this.update({ status: 'authenticated', token: response.token, data });
+    } catch (error) {
+      if (revision === this.revision) {
+        await this.save(null, revision);
+        // Keep the sign-in form visible with the actual API error.
+        this.update({ status: 'signedOut' });
+      }
+      throw error;
+    }
+  }
+  login = (email: string, password: string) => this.authenticate('/auth/login', { email, password });
+  register = (params: Registration) => this.authenticate('/auth/register', params);
+  logout = async () => {
+    const revision = ++this.revision;
+    this.update({ status: 'signedOut' });
+    await this.save(null, revision);
+  };
+
+  private async mutation<T>(path: string, body: unknown): Promise<{ result: T; revision: number }> {
+    const state = this.state;
+    if (state.status !== 'authenticated') throw new ApiError('Sign in before continuing.', 401);
+    const revision = this.revision;
+    try { return { result: await this.api.request<T>(path, { method: 'POST', token: state.token, body }), revision }; }
+    catch (error) {
+      if (error instanceof ApiError && [401, 403].includes(error.status)) await this.failure(error, revision);
+      throw error;
+    }
+  }
+  rsvp = async (eventId: string, response: 'going' | 'no') => {
+    const { result, revision } = await this.mutation<{ event: Event }>(`/events/${encodeURIComponent(eventId)}/rsvp`, { response });
+    if (revision !== this.revision || this.state.status !== 'authenticated') return;
+    this.update({ ...this.state, data: { ...this.state.data, events: this.state.data.events.map((event) => event.id === eventId ? result.event : event) } });
+  };
+  createPost = async (params: NewPost) => {
+    const { result, revision } = await this.mutation<{ post: Post; event?: Event }>('/posts', params);
+    if (revision !== this.revision || this.state.status !== 'authenticated') return;
+    this.update({ ...this.state, data: { ...this.state.data, posts: [result.post, ...this.state.data.posts], events: result.event ? [result.event, ...this.state.data.events] : this.state.data.events } });
+  };
+  postDetails = async (postId: string) => (await this.authorized<{ post: Post }>(`/posts/${encodeURIComponent(postId)}`, 'GET')).result.post;
+  getActiveShow = async () => (await this.authorized<{ show: ActiveShow | null }>('/active-show', 'GET')).result.show;
+  listShows = async () => (await this.authorized<{ shows: Show[] }>('/shows', 'GET')).result.shows;
+  refresh = async () => {
+    const { result, revision } = await this.authorized<Bootstrap>('/bootstrap', 'GET');
+    if (revision === this.revision && this.state.status === 'authenticated') this.update({ ...this.state, data: result });
+  };
+  private async authorized<T>(path: string, method: string, body?: unknown) {
+    const state = this.state;
+    if (state.status !== 'authenticated') throw new ApiError('Sign in before continuing.', 401);
+    const revision = this.revision;
+    try { return { result: await this.api.request<T>(path, { method, token: state.token, body }), revision }; }
+    catch (error) {
+      if (error instanceof ApiError && [401, 403].includes(error.status)) await this.failure(error, revision);
+      throw error;
+    }
+  }
+  eventDetails = async (eventId: string) => (await this.authorized<EventDetails>(`/events/${encodeURIComponent(eventId)}`, 'GET')).result;
+  createEvent = async (params: Pick<Event, 'title' | 'description' | 'startsAt' | 'endsAt' | 'location' | 'capacity'>) => {
+    const { result, revision } = await this.authorized<{ event: Event }>('/events', 'POST', params);
+    if (revision === this.revision && this.state.status === 'authenticated') this.update({ ...this.state, data: { ...this.state.data, events: [result.event, ...this.state.data.events] } });
+    return result.event;
+  };
+  updateEvent = async (eventId: string, patch: Partial<Event>) => {
+    const { result, revision } = await this.authorized<{ event: Event }>(`/events/${encodeURIComponent(eventId)}`, 'PATCH', patch);
+    if (revision === this.revision && this.state.status === 'authenticated') this.update({ ...this.state, data: { ...this.state.data, events: this.state.data.events.map((event) => event.id === eventId ? result.event : event) } });
+    return result.event;
+  };
+  deleteEvent = async (eventId: string) => {
+    const { revision } = await this.authorized<{ success: boolean }>(`/events/${encodeURIComponent(eventId)}`, 'DELETE');
+    if (revision === this.revision && this.state.status === 'authenticated') this.update({ ...this.state, data: { ...this.state.data, events: this.state.data.events.filter((event) => event.id !== eventId), posts: this.state.data.posts.filter((post) => post.eventId !== eventId) } });
+  };
+  updateShow = async (showId: string, patch: Partial<Show>) => {
+    const { result, revision } = await this.authorized<{ show: Show }>(`/shows/${encodeURIComponent(showId)}`, 'PATCH', patch);
+    if (revision === this.revision && this.state.status === 'authenticated') {
+      const data = await this.api.bootstrap(this.state.token);
+      if (revision === this.revision && this.state.status === 'authenticated') this.update({ ...this.state, data });
+    }
+    return result.show;
+  };
+  createTransaction = async (params: Omit<Transaction, '_id'>) => (await this.authorized<{ transaction: Transaction }>('/transactions', 'POST', params)).result.transaction;
+  updateTransaction = async (id: string, patch: Partial<Transaction>) => (await this.authorized<{ transaction: Transaction }>(`/transactions/${encodeURIComponent(id)}`, 'PATCH', patch)).result.transaction;
+  deleteTransaction = async (id: string) => { await this.authorized<{ success: boolean }>(`/transactions/${encodeURIComponent(id)}`, 'DELETE'); };
+  createInvoice = async (params: { eventId: string; type: string; customLineItems?: { description: string; amount: number }[]; customTotal?: number }) => (await this.authorized<{ invoice: Invoice }>('/invoices', 'POST', params)).result.invoice;
+}

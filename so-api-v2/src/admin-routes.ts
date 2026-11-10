@@ -1,0 +1,667 @@
+import { randomBytes } from 'node:crypto';
+import type { Express, Request, Response } from 'express';
+import mongoose, { Types } from 'mongoose';
+import { EventModel, NotificationModel, PostModel, ShowModel, UserModel } from './db.js';
+import type { DemoStore, Event, User } from './types.js';
+
+type Raw = Record<string, any>;
+const clean = (value: unknown) => typeof value === 'string' ? value.trim() : '';
+const staffKey = (value: unknown) => clean(value).replace(/\s+/g, ' ').toLocaleLowerCase('en-CA');
+const mongoId = (id: string) => Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : null;
+const iso = (value: unknown) => (typeof value === 'string' || value instanceof Date) && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toISOString() : null;
+const hexId = () => randomBytes(4).toString('hex');
+
+export function publicEvent(event: Event): Event {
+  return {
+    id: event.id, title: event.title, description: event.description,
+    startsAt: event.startsAt, endsAt: event.endsAt, location: event.location,
+    capacity: event.capacity, goingUserIds: event.goingUserIds || [], noUserIds: event.noUserIds || [],
+    ...(event.sourceShowId ? { sourceShowId: event.sourceShowId } : {}), status: event.status,
+  };
+}
+
+const publicUser = (user: User) => ({ id: user.id, displayName: user.displayName, pfp: user.pfp });
+const torontoParts = (value: string) => {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date(value));
+  const get = (kind: string) => parts.find((part) => part.type === kind)?.value || '00';
+  return { date: `${get('year')}-${get('month')}-${get('day')}`, time: `${get('hour')}:${get('minute')}` };
+};
+const showTimeToIso = (date: unknown, time: unknown) => {
+  const day = iso(date)?.slice(0, 10);
+  const clock = clean(time);
+  if (!day || !/^\d{2}:\d{2}$/.test(clock)) return null;
+  const desired = Date.parse(`${day}T${clock}:00Z`);
+  let candidate = desired;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const actual = torontoParts(new Date(candidate).toISOString());
+    const actualAsUtc = Date.parse(`${actual.date}T${actual.time}:00Z`);
+    candidate += desired - actualAsUtc;
+  }
+  const final = torontoParts(new Date(candidate).toISOString());
+  return final.date === day && final.time === clock ? new Date(candidate).toISOString() : null;
+};
+
+const showFields = [
+  'show', 'clientName', 'companyName', 'date', 'startTime', 'endTime', 'location',
+  'billingAddress', 'billingName', 'billingPhone', 'notes', 'status', 'salesAssoc',
+  'clientPhone', 'clientEmail', 'totalPrice', 'gear', 'staff', 'neededPeople',
+  'eventNumber', 'linkedId', 'surcharges', 'isPublished', 'publishedAt',
+] as const;
+const sharedShowFields = [
+  'clientName', 'companyName', 'clientPhone', 'clientEmail', 'totalPrice', 'salesAssoc',
+  'eventNumber', 'billingAddress', 'billingName', 'billingPhone', 'surcharges',
+] as const;
+const showPatch = (input: Raw) => {
+  const patch: Raw = {};
+  for (const field of showFields) if (Object.hasOwn(input, field)) patch[field] = input[field];
+  return patch;
+};
+const validShow = (show: Raw) => !!clean(show.show) && !!iso(show.date)
+  && /^\d{2}:\d{2}$/.test(clean(show.startTime)) && /^\d{2}:\d{2}$/.test(clean(show.endTime))
+  && !!showTimeToIso(show.date, show.startTime) && !!showTimeToIso(show.date, show.endTime)
+  && ['None', 'Planning', 'Confirmed', 'Completed'].includes(show.status || 'None')
+  && (show.gear === undefined || Array.isArray(show.gear))
+  && (show.staff === undefined || (Array.isArray(show.staff) && show.staff.every((name: unknown) => !!clean(name))));
+
+export function registerAdminRoutes(app: Express, context: {
+  store: DemoStore;
+  isMongoActive: () => boolean;
+  requireApproved: (req: Request, res: Response) => Promise<User | null>;
+  requireAdmin: (req: Request, res: Response) => Promise<User | null>;
+}) {
+  const { store, isMongoActive, requireApproved, requireAdmin } = context;
+  const localShows = new Map<string, Raw>();
+  const localTransactions = new Map<string, Raw>();
+  const localInvoices = new Map<string, Raw>();
+  const allUsers = async (): Promise<User[]> => isMongoActive()
+    ? await UserModel.find({}).lean() as User[]
+    : store.users;
+  const staffAliases = (user: User) => [user.displayName, user.fullName, user.username].map(staffKey).filter(Boolean);
+  const resolveStaff = (staff: unknown, users: User[]) => {
+    if (!Array.isArray(staff)) return { ids: [] as string[], error: 'staff must be a list of member names' };
+    const ids: string[] = [];
+    for (const rawName of staff) {
+      const name = clean(rawName);
+      if (!name) return { ids, error: 'Staff names must be nonempty strings' };
+      const matches = users.filter((user) => staffAliases(user).includes(staffKey(name)));
+      if (matches.length !== 1) return { ids, error: matches.length ? `Ambiguous staff member: ${name}` : `Unknown staff member: ${name}` };
+      const match = matches[0]!;
+      if (!ids.includes(match.id)) ids.push(match.id);
+    }
+    return { ids, error: null };
+  };
+  const staffForRoster = (goingIds: string[], existingStaff: unknown, users: User[]) => {
+    const oldNames = Array.isArray(existingStaff) ? existingStaff.filter((name): name is string => typeof name === 'string') : [];
+    return goingIds.map((id) => {
+      const user = users.find((item) => item.id === id);
+      if (!user) return null;
+      return oldNames.find((name) => staffAliases(user).includes(staffKey(name))) || user.fullName || user.displayName || user.username;
+    }).filter((name): name is string => !!name);
+  };
+  const sampleLegacyInvoiceId = new Types.ObjectId();
+  localInvoices.set(String(sampleLegacyInvoiceId), {
+    _id: sampleLegacyInvoiceId, hash: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', type: 'remaining',
+    snapshot: { show: 'Legacy demo invoice', totalPrice: 100, surcharges: [], notes: 'private legacy note' },
+    customLineItems: [], createdAt: new Date('2026-01-01T00:00:00.000Z'),
+  });
+  const db = () => mongoose.connection.db!;
+  const nextShowNumber = async () => {
+    if (!isMongoActive()) return Math.max(0, ...[...localShows.values()].map((show) => Number(show.eventNumber) || 0)) + 1;
+    const maxShow = await ShowModel.findOne({ eventNumber: { $type: 'number' } }).sort({ eventNumber: -1 }).select('eventNumber').lean() as Raw | null;
+    const floor = Number(maxShow?.eventNumber) || 0;
+    const counter = await db().collection('misc').findOneAndUpdate(
+      { _id: 'eventNumber' as any },
+      [{ $set: { seq: { $add: [{ $max: [{ $ifNull: ['$seq', 0] }, { $ifNull: ['$value', 0] }, floor] }, 1] }, type: 'counter' } }],
+      { upsert: true, returnDocument: 'after' },
+    );
+    return Number(counter?.seq) || floor + 1;
+  };
+
+  const getEvent = async (id: string): Promise<Event | null> => isMongoActive()
+    ? await EventModel.findOne({ id }).lean() as Event | null
+    : store.events.find((event) => event.id === id) || null;
+  const getShow = async (id: string): Promise<Raw | null> => {
+    if (isMongoActive()) {
+      const objectId = mongoId(id);
+      return objectId ? await ShowModel.findById(objectId).lean() as Raw | null : null;
+    }
+    return localShows.get(id) || null;
+  };
+  app.get('/api/v2/active-show', async (req, res) => {
+    const user = await requireApproved(req, res);
+    if (!user) return;
+    const todayParts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(new Date());
+    const part = (type: string) => todayParts.find((item) => item.type === type)?.value || '';
+    const today = `${part('year')}-${part('month')}-${part('day')}`;
+    const dayStart = new Date(`${today}T00:00:00.000Z`);
+    const dayEnd = new Date(dayStart);
+    dayEnd.setUTCDate(dayEnd.getUTCDate() + 1);
+    const shows: Raw[] = isMongoActive()
+      ? await ShowModel.find({ date: { $gte: dayStart, $lt: dayEnd } }).sort({ date: 1, startTime: 1 }).lean() as Raw[]
+      : [...localShows.values()].filter((show) => {
+        const date = iso(show.date);
+        return date?.slice(0, 10) === today;
+      });
+    const names = new Set([user.username, user.displayName, user.fullName].map(staffKey).filter(Boolean));
+    const show = shows.find((candidate) =>
+      (Array.isArray(candidate.v2GoingUserIds) && candidate.v2GoingUserIds.includes(user.id))
+      || (Array.isArray(candidate.staff) && candidate.staff.some((name: unknown) => names.has(staffKey(name)))),
+    );
+    if (!show) return res.json({ show: null });
+    const startsAt = showTimeToIso(show.date, show.startTime);
+    let endsAt = showTimeToIso(show.date, show.endTime);
+    if (!startsAt || !endsAt) return res.json({ show: null });
+    if (endsAt <= startsAt) endsAt = new Date(Date.parse(endsAt) + 86400000).toISOString();
+    return res.json({ show: {
+      id: String(show._id), title: clean(show.show), startsAt, endsAt,
+      status: clean(show.status), location: clean(show.location),
+      clientName: clean(show.clientName), clientPhone: clean(show.clientPhone), clientEmail: clean(show.clientEmail),
+      notes: clean(show.notes), gear: Array.isArray(show.gear) ? show.gear : [],
+      staff: Array.isArray(show.staff) ? show.staff : [], neededPeople: Number(show.neededPeople) || 0,
+    } });
+  });
+  const linkedFinancials = async (event: Event) => {
+    const sourceId = event.sourceShowId;
+    if (!sourceId) return { transactions: [], invoices: [] };
+    const show = await getShow(sourceId);
+    const financialId = String(show?.linkedId || sourceId);
+    if (isMongoActive()) {
+      const objectId = mongoId(financialId);
+      const ids = objectId ? [objectId, financialId] : [financialId];
+      const [transactions, invoices] = await Promise.all([
+        db().collection('transactions').find({ eventId: { $in: ids } }).toArray(),
+        db().collection('invoices').find({ eventId: { $in: ids } }).toArray(),
+      ]);
+      return { transactions, invoices };
+    }
+    return {
+      transactions: [...localTransactions.values()].filter((item) => String(item.eventId) === financialId),
+      invoices: [...localInvoices.values()].filter((item) => String(item.eventId) === financialId),
+    };
+  };
+  const updateLinkedShow = async (event: Event) => {
+    if (!event.sourceShowId) return;
+    const existingShow = await getShow(event.sourceShowId);
+    if (!existingShow) return;
+    const staff = staffForRoster(event.goingUserIds, existingShow.staff, await allUsers());
+    const start = torontoParts(event.startsAt);
+    const end = torontoParts(event.endsAt);
+    const patch = {
+      show: event.title, date: new Date(`${start.date}T00:00:00Z`),
+      startTime: start.time, endTime: end.time, location: event.location,
+      neededPeople: event.capacity ?? 0, v2EventId: event.id,
+      staff, v2GoingUserIds: event.goingUserIds, v2NoUserIds: event.noUserIds,
+    };
+    if (isMongoActive()) {
+      const id = mongoId(event.sourceShowId);
+      if (id) await ShowModel.updateOne({ _id: id }, { $set: patch });
+    } else {
+      const show = localShows.get(event.sourceShowId);
+      if (show) Object.assign(show, patch);
+    }
+  };
+  const syncRsvp = async (event: Event) => {
+    if (!event.sourceShowId) return;
+    const show = await getShow(event.sourceShowId);
+    if (!show) return;
+    const staff = staffForRoster(event.goingUserIds, show.staff, await allUsers());
+    const patch = { staff, v2GoingUserIds: event.goingUserIds, v2NoUserIds: event.noUserIds };
+    if (isMongoActive()) await ShowModel.updateOne({ _id: mongoId(event.sourceShowId) }, { $set: patch });
+    else Object.assign(show, patch);
+  };
+  const updateLinkedEvent = async (show: Raw, staffIds?: string[]) => {
+    const showId = String(show._id);
+    const startsAt = showTimeToIso(show.date, show.startTime);
+    let endsAt = showTimeToIso(show.date, show.endTime);
+    if (!startsAt || !endsAt) return;
+    if (endsAt <= startsAt) endsAt = new Date(Date.parse(endsAt) + 86400000).toISOString();
+    const patch = {
+      title: show.show, startsAt, endsAt, location: show.location || '',
+      capacity: Number.isInteger(show.neededPeople) && show.neededPeople > 0 ? show.neededPeople : null,
+      ...(staffIds ? { goingUserIds: staffIds, noUserIds: (show.v2NoUserIds || []).filter((id: string) => !staffIds.includes(id)) } : {}),
+    };
+    if (isMongoActive()) {
+      await EventModel.updateMany({ sourceShowId: showId }, { $set: patch });
+    } else {
+      for (const event of store.events.filter((item) => item.sourceShowId === showId)) Object.assign(event, patch);
+    }
+  };
+
+  app.get('/api/v2/events/:id', async (req, res) => {
+    const user = await requireApproved(req, res);
+    if (!user) return;
+    const event = await getEvent(req.params.id);
+    if (!event || (event.status !== 'published' && user.role !== 'admin')) return res.status(404).json({ error: 'Event not found' });
+    const rosterIds = [...event.goingUserIds, ...event.noUserIds];
+    const users = isMongoActive()
+      ? await UserModel.find({ $or: [{ status: 'approved' }, { id: { $in: rosterIds } }] }).lean() as User[]
+      : store.users.filter((item) => item.status === 'approved' || rosterIds.includes(item.id));
+    const roster = {
+      going: users.filter((item) => event.goingUserIds.includes(item.id)).map(publicUser),
+      notGoing: users.filter((item) => event.noUserIds.includes(item.id)).map(publicUser),
+      pending: users.filter((item) => item.status === 'approved' && !event.goingUserIds.includes(item.id) && !event.noUserIds.includes(item.id)).map(publicUser),
+    };
+    if (user.role !== 'admin') return res.json({ event: publicEvent(event), roster });
+    const show = event.sourceShowId ? await getShow(event.sourceShowId) : null;
+    const finance = await linkedFinancials(event);
+    return res.json({ event: publicEvent(event), roster, admin: { show, ...finance } });
+  });
+
+  app.post('/api/v2/events', async (req, res) => {
+    if (!await requireAdmin(req, res)) return;
+    const sourceShowId = clean(req.body?.sourceShowId);
+    const linkedShow = sourceShowId ? await getShow(sourceShowId) : null;
+    if (sourceShowId && !linkedShow) return res.status(404).json({ error: 'Linked show not found' });
+    if (sourceShowId) {
+      const existingLink = isMongoActive()
+        ? await EventModel.exists({ sourceShowId })
+        : store.events.some((item) => item.sourceShowId === sourceShowId);
+      if (existingLink) return res.status(409).json({ error: 'Show already has a Hub event' });
+    }
+    const linkedStaff = linkedShow ? resolveStaff(linkedShow.staff || [], await allUsers()) : null;
+    if (linkedStaff?.error) return res.status(400).json({ error: linkedStaff.error });
+    const title = linkedShow ? clean(linkedShow.show) : clean(req.body?.title);
+    const startsAt = linkedShow ? showTimeToIso(linkedShow.date, linkedShow.startTime) : iso(req.body?.startsAt);
+    let endsAt = linkedShow ? showTimeToIso(linkedShow.date, linkedShow.endTime) : iso(req.body?.endsAt);
+    if (linkedShow && startsAt && endsAt && endsAt <= startsAt) endsAt = new Date(Date.parse(endsAt) + 86400000).toISOString();
+    if (!title || !startsAt || !endsAt || endsAt <= startsAt) return res.status(400).json({ error: 'Valid title, startsAt and endsAt required' });
+    const event: Event = {
+      id: hexId(), title, description: clean(req.body?.description), startsAt, endsAt,
+      location: linkedShow ? clean(linkedShow.location) : clean(req.body?.location),
+      capacity: linkedShow ? Number.isInteger(linkedShow.neededPeople) && linkedShow.neededPeople > 0 ? linkedShow.neededPeople : null
+        : Number.isInteger(req.body?.capacity) && req.body.capacity > 0 ? req.body.capacity : null,
+      goingUserIds: linkedStaff?.ids || [], noUserIds: [], status: req.body?.status === 'draft' ? 'draft' : 'published',
+      ...(sourceShowId ? { sourceShowId } : {}),
+    };
+    if (isMongoActive()) await EventModel.create(event);
+    else store.events.push(event);
+    if (sourceShowId) {
+      if (isMongoActive()) await ShowModel.updateOne({ _id: mongoId(sourceShowId) }, { $set: { v2EventId: event.id } });
+      else Object.assign(linkedShow!, { v2EventId: event.id });
+    }
+    return res.status(201).json({ event: publicEvent(event) });
+  });
+
+  app.patch('/api/v2/events/:id', async (req, res) => {
+    if (!await requireAdmin(req, res)) return;
+    const event = await getEvent(req.params.id);
+    if (!event) return res.status(404).json({ error: 'Event not found' });
+    const oldSourceShowId = event.sourceShowId;
+    const patch: Partial<Event> = {};
+    let newlyLinkedShow: Raw | null = null;
+    if (req.body?.title !== undefined) patch.title = clean(req.body.title);
+    if (req.body?.description !== undefined) patch.description = clean(req.body.description);
+    if (req.body?.location !== undefined) patch.location = clean(req.body.location);
+    if (req.body?.startsAt !== undefined) patch.startsAt = iso(req.body.startsAt) || '';
+    if (req.body?.endsAt !== undefined) patch.endsAt = iso(req.body.endsAt) || '';
+    if (req.body?.capacity !== undefined) patch.capacity = req.body.capacity === null ? null : req.body.capacity;
+    if (req.body?.status !== undefined) patch.status = req.body.status;
+    if (req.body?.sourceShowId !== undefined) {
+      const id = clean(req.body.sourceShowId);
+      if (id && !await getShow(id)) return res.status(404).json({ error: 'Linked show not found' });
+      if (id && id !== event.sourceShowId) {
+        const existingLink = isMongoActive()
+          ? await EventModel.exists({ sourceShowId: id, id: { $ne: event.id } })
+          : store.events.some((item) => item.id !== event.id && item.sourceShowId === id);
+        if (existingLink) return res.status(409).json({ error: 'Show already has a Hub event' });
+        newlyLinkedShow = await getShow(id);
+        if (!newlyLinkedShow) return res.status(404).json({ error: 'Linked show not found' });
+        patch.title = clean(newlyLinkedShow?.show);
+        const inheritedStart = showTimeToIso(newlyLinkedShow?.date, newlyLinkedShow?.startTime);
+        let inheritedEnd = showTimeToIso(newlyLinkedShow?.date, newlyLinkedShow?.endTime);
+        if (inheritedStart && inheritedEnd && inheritedEnd <= inheritedStart) inheritedEnd = new Date(Date.parse(inheritedEnd) + 86400000).toISOString();
+        patch.startsAt = inheritedStart || '';
+        patch.endsAt = inheritedEnd || '';
+        patch.location = clean(newlyLinkedShow?.location);
+        patch.capacity = Number.isInteger(newlyLinkedShow?.neededPeople) && newlyLinkedShow.neededPeople > 0 ? newlyLinkedShow.neededPeople : null;
+        const staff = resolveStaff(newlyLinkedShow.staff || [], await allUsers());
+        if (staff.error) return res.status(400).json({ error: staff.error });
+        patch.goingUserIds = staff.ids;
+        patch.noUserIds = [];
+      }
+      patch.sourceShowId = id || undefined;
+    }
+    const next = { ...event, ...patch };
+    if (!next.title || !iso(next.startsAt) || !iso(next.endsAt) || next.endsAt <= next.startsAt
+      || !['draft', 'published'].includes(next.status)
+      || (next.capacity !== null && (!Number.isInteger(next.capacity) || next.capacity < 1))) {
+      return res.status(400).json({ error: 'Invalid event fields' });
+    }
+    if (isMongoActive()) await EventModel.updateOne({ id: event.id }, { $set: patch, ...(req.body?.sourceShowId === '' ? { $unset: { sourceShowId: 1 } } : {}) });
+    else Object.assign(event, patch);
+    if (oldSourceShowId && oldSourceShowId !== next.sourceShowId) {
+      if (isMongoActive()) await ShowModel.updateOne({ _id: mongoId(oldSourceShowId) }, { $unset: { v2EventId: 1 } });
+      else {
+        const oldShow = localShows.get(oldSourceShowId);
+        if (oldShow) delete oldShow.v2EventId;
+      }
+    }
+    if (newlyLinkedShow) {
+      if (isMongoActive()) await ShowModel.updateOne({ _id: mongoId(next.sourceShowId!) }, { $set: { v2EventId: next.id } });
+      else newlyLinkedShow.v2EventId = next.id;
+    } else await updateLinkedShow(next);
+    return res.json({ event: publicEvent(next) });
+  });
+
+  app.delete('/api/v2/events/:id', async (req, res) => {
+    if (!await requireAdmin(req, res)) return;
+    const event = await getEvent(req.params.id);
+    if (!event) return res.status(404).json({ error: 'Event not found' });
+    if (isMongoActive()) {
+      const posts = await PostModel.find({ type: 'event', eventId: event.id }).select('id').lean();
+      const postIds = posts.map((post) => post.id);
+      if (postIds.length) {
+        await NotificationModel.deleteMany({ postId: { $in: postIds } });
+        await PostModel.deleteMany({ id: { $in: postIds } });
+      }
+      await EventModel.deleteOne({ id: event.id });
+    } else {
+      const postIds = new Set(store.posts.filter((post) => post.type === 'event' && post.eventId === event.id).map((post) => post.id));
+      store.notifications = store.notifications.filter((notification) => !postIds.has(notification.postId));
+      store.posts = store.posts.filter((post) => !postIds.has(post.id));
+      store.events.splice(store.events.findIndex((item) => item.id === event.id), 1);
+    }
+    if (event.sourceShowId) {
+      if (isMongoActive()) await ShowModel.updateOne({ _id: mongoId(event.sourceShowId) }, { $unset: { v2EventId: 1 } });
+      else {
+        const show = localShows.get(event.sourceShowId);
+        if (show) delete show.v2EventId;
+      }
+    }
+    return res.json({ success: true });
+  });
+
+  app.get('/api/v2/shows', async (req, res) => {
+    if (!await requireAdmin(req, res)) return;
+    const shows = isMongoActive() ? await ShowModel.find({}).sort({ date: 1 }).lean() : [...localShows.values()];
+    return res.json({ shows });
+  });
+  app.get('/api/v2/shows/:id', async (req, res) => {
+    if (!await requireAdmin(req, res)) return;
+    const show = await getShow(req.params.id);
+    return show ? res.json({ show }) : res.status(404).json({ error: 'Show not found' });
+  });
+  app.post('/api/v2/shows', async (req, res) => {
+    if (!await requireAdmin(req, res)) return;
+    const input = showPatch(req.body || {});
+    if (!validShow(input)) return res.status(400).json({ error: 'Valid show, date, startTime and endTime required' });
+    if (input.staff !== undefined) {
+      const staff = resolveStaff(input.staff, await allUsers());
+      if (staff.error) return res.status(400).json({ error: staff.error });
+      input.v2GoingUserIds = staff.ids;
+      input.v2NoUserIds = [];
+    }
+    if (input.linkedId) {
+      const parent = await getShow(String(input.linkedId));
+      if (!parent) return res.status(404).json({ error: 'Parent show not found' });
+      if (parent.linkedId || String(parent._id) === String(input._id)) return res.status(400).json({ error: 'Choose a top-level parent show' });
+      for (const field of ['clientName', 'companyName', 'clientPhone', 'clientEmail', 'totalPrice', 'salesAssoc', 'eventNumber', 'billingAddress', 'billingName', 'billingPhone', 'surcharges']) input[field] = parent[field];
+    } else input.eventNumber = await nextShowNumber();
+    input.date = new Date(input.date);
+    input._id = new Types.ObjectId();
+    input.status ||= 'None';
+    input.isPublished ||= false;
+    const show = isMongoActive() ? (await ShowModel.create(input)).toObject() : input;
+    if (!isMongoActive()) localShows.set(String(input._id), show);
+    return res.status(201).json({ show });
+  });
+  app.patch('/api/v2/shows/:id', async (req, res) => {
+    if (!await requireAdmin(req, res)) return;
+    const current = await getShow(req.params.id);
+    if (!current) return res.status(404).json({ error: 'Show not found' });
+    const patch = showPatch(req.body || {});
+    let staffIds: string[] | undefined;
+    if (patch.staff !== undefined) {
+      const staff = resolveStaff(patch.staff, await allUsers());
+      if (staff.error) return res.status(400).json({ error: staff.error });
+      staffIds = staff.ids;
+      patch.v2GoingUserIds = staff.ids;
+      patch.v2NoUserIds = (current.v2NoUserIds || []).filter((id: string) => !staff.ids.includes(id));
+    }
+    const currentParentId = clean(current.linkedId);
+    const requestedParentId = patch.linkedId === undefined ? currentParentId : clean(patch.linkedId);
+    let parent: Raw | null = null;
+    if (requestedParentId) {
+      parent = await getShow(requestedParentId);
+      if (!parent || String(parent._id) === String(current._id) || parent.linkedId) return res.status(400).json({ error: 'Choose a top-level parent show' });
+    }
+    const linkChanged = requestedParentId !== currentParentId;
+    if (linkChanged && requestedParentId) {
+      const financials = isMongoActive()
+        ? await db().collection('transactions').countDocuments({ eventId: current._id })
+        : [...localTransactions.values()].filter((item) => String(item.eventId) === String(current._id)).length;
+      if (financials) return res.status(409).json({ error: 'Cannot link show with transactions' });
+    }
+    if (requestedParentId && parent) {
+      patch.linkedId = requestedParentId;
+    } else if (currentParentId && !requestedParentId) {
+      delete patch.linkedId;
+      patch.eventNumber = await nextShowNumber();
+    }
+    // A linked child always takes shared billing/contact values from its parent,
+    // even if a stale client submits old values for disabled fields.
+    if (requestedParentId && parent) for (const field of sharedShowFields) patch[field] = parent[field];
+    const next: Raw = { ...current, ...patch };
+    if (currentParentId && !requestedParentId) delete next.linkedId;
+    if (!validShow(next)) return res.status(400).json({ error: 'Invalid show fields' });
+    if (patch.date !== undefined) patch.date = new Date(patch.date);
+    const update: Raw = { $set: patch };
+    if (currentParentId && !requestedParentId) update.$unset = { linkedId: 1 };
+    const show = isMongoActive()
+      ? await ShowModel.findByIdAndUpdate(current._id, update, { new: true, runValidators: true }).lean() as Raw
+      : Object.assign(current, patch);
+    if (!isMongoActive() && currentParentId && !requestedParentId) delete show.linkedId;
+    if (!show.linkedId) {
+      const shared: Raw = {};
+      for (const field of sharedShowFields) shared[field] = show[field];
+      if (isMongoActive()) {
+        const parentObjectId = mongoId(String(show._id));
+        if (parentObjectId) await ShowModel.updateMany({ $or: [{ _id: parentObjectId }, { linkedId: String(show._id) }] }, { $set: shared });
+      } else {
+        for (const linked of localShows.values()) if (String(linked._id) === String(show._id) || String(linked.linkedId) === String(show._id)) Object.assign(linked, shared);
+      }
+    }
+    await updateLinkedEvent(show, staffIds);
+    return res.json({ show });
+  });
+  app.delete('/api/v2/shows/:id', async (req, res) => {
+    if (!await requireAdmin(req, res)) return;
+    const show = await getShow(req.params.id);
+    if (!show) return res.status(404).json({ error: 'Show not found' });
+    const linked = isMongoActive() ? await EventModel.countDocuments({ sourceShowId: String(show._id) }) : store.events.filter((event) => event.sourceShowId === String(show._id)).length;
+    if (linked) return res.status(409).json({ error: 'Unlink or delete the associated Hub event first' });
+    if (isMongoActive()) await ShowModel.deleteOne({ _id: show._id });
+    else localShows.delete(String(show._id));
+    return res.json({ success: true });
+  });
+
+  const financialCollection = (name: 'transactions' | 'invoices') => db().collection(name);
+  const localCollection = (name: 'transactions' | 'invoices') => name === 'transactions' ? localTransactions : localInvoices;
+  const publicInvoice = (raw: Raw) => {
+    const source = raw.snapshot || {};
+    const snapshot: Raw = {};
+    for (const field of ['show', 'eventNumber', 'date', 'startTime', 'endTime', 'location', 'clientName', 'companyName', 'billingName', 'billingAddress', 'billingPhone', 'totalPrice', 'surcharges']) {
+      if (source[field] !== undefined) snapshot[field] = source[field];
+    }
+    const base = Number(source.totalPrice) || 0;
+    const surchargeItems = Array.isArray(source.surcharges) ? source.surcharges.map((item: Raw) => {
+      const value = clean(item.value);
+      const numeric = Number.parseFloat(value) || 0;
+      return { description: `${clean(item.name)} surcharge${value.endsWith('%') ? ` (${value})` : ''}`,
+        amount: value.endsWith('%') ? base * numeric / 100 : numeric };
+    }) : [];
+    const contractTotal = base + surchargeItems.reduce((sum: number, item: Raw) => sum + item.amount, 0);
+    const customItems = Array.isArray(raw.customLineItems)
+      ? raw.customLineItems.map((item: Raw) => ({ description: clean(item.description), amount: Number(item.amount) || 0 })) : [];
+    const lineItems = raw.type === 'custom'
+      ? customItems
+      : [{ description: 'Agreed Performance Contract Amount', amount: base }, ...surchargeItems];
+    const customTotal = Number.isFinite(raw.customTotal) ? Number(raw.customTotal) : null;
+    const totalDue = raw.type === 'deposit' ? contractTotal * 0.25
+      : raw.type === 'remaining' ? contractTotal * 0.75
+      : customTotal || customItems.reduce((sum: number, item: Raw) => sum + item.amount, 0);
+    return {
+      type: raw.type, shortHash: raw.shortHash || null, snapshot,
+      lineItems, totalDue,
+      customLineItems: customItems,
+      customTotal,
+      createdAt: raw.createdAt || null,
+    };
+  };
+  const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[character] || character));
+  const findPublicInvoice = async (hash: string): Promise<Raw | null> => {
+    if (!/^[a-f0-9]{32}$/.test(hash)) return null;
+    return isMongoActive()
+      ? await financialCollection('invoices').findOne({ hash }) as Raw | null
+      : [...localInvoices.values()].find((invoice) => invoice.hash === hash) || null;
+  };
+  app.get('/api/v2/invoices/public/:hash', async (req, res) => {
+    const invoice = await findPublicInvoice(req.params.hash);
+    return invoice ? res.json({ invoice: publicInvoice(invoice) }) : res.status(404).json({ error: 'Invoice not found' });
+  });
+  app.get('/api/v2/invoices/public/:hash/view', async (req, res) => {
+    const raw = await findPublicInvoice(req.params.hash);
+    if (!raw) return res.status(404).send('Invoice not found');
+    const invoice = publicInvoice(raw);
+    const details = invoice.snapshot;
+    const lines = invoice.lineItems.map((item: Raw) => `<li>${escapeHtml(item.description)} <strong>$${escapeHtml(item.amount.toFixed(2))}</strong></li>`).join('');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'");
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    return res.type('html').send(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Invoice ${escapeHtml(invoice.shortHash)}</title><style>body{font:16px system-ui;margin:0;background:#f4f5f2;color:#17352b}.sheet{max-width:680px;margin:32px auto;padding:32px;background:white;border-radius:16px}h1{margin:0 0 24px}dt{font-size:12px;text-transform:uppercase;color:#6a766e;margin-top:16px}dd{margin:4px 0}li{display:flex;justify-content:space-between;margin:8px 0}@media(max-width:700px){.sheet{margin:0;border-radius:0;min-height:100vh;padding:24px}}</style><main class="sheet"><h1>Soaring Eagles · Invoice</h1><p>Invoice #${escapeHtml(invoice.shortHash || '—')} · ${escapeHtml(invoice.type)}</p><dl><dt>Event</dt><dd>${escapeHtml(details.show || 'Custom invoice')}</dd><dt>Bill to</dt><dd>${escapeHtml(details.billingName || details.clientName || '')}</dd><dd>${escapeHtml(details.billingAddress || '')}</dd><dt>Date</dt><dd>${escapeHtml(iso(details.date)?.slice(0,10) || '')}</dd><dt>Location</dt><dd>${escapeHtml(details.location || '')}</dd></dl>${lines ? `<h2>Items</h2><ul>${lines}</ul>` : ''}<h2>Total due: $${escapeHtml(invoice.totalDue.toFixed(2))}</h2></main></html>`);
+  });
+  const resolveFinancialShow = async (value: unknown) => {
+    const id = clean(value);
+    if (!id) return null;
+    const event = await getEvent(id);
+    const showId = event?.sourceShowId || id;
+    const show = await getShow(showId);
+    return show ? String(show.linkedId || showId) : showId;
+  };
+  for (const kind of ['transactions', 'invoices'] as const) {
+    app.get(`/api/v2/${kind}`, async (req, res) => {
+      if (!await requireAdmin(req, res)) return;
+      const showId = req.query.eventId ? await resolveFinancialShow(req.query.eventId) : null;
+      const filter = showId ? { eventId: { $in: [showId, ...(mongoId(showId) ? [mongoId(showId)] : [])] } } : {};
+      const items = isMongoActive()
+        ? await financialCollection(kind).find(filter).sort({ date: -1, createdAt: -1 }).toArray()
+        : [...localCollection(kind).values()].filter((item) => !showId || String(item.eventId) === showId);
+      return res.json({ [kind]: items });
+    });
+    app.get(`/api/v2/${kind}/:id`, async (req, res) => {
+      if (!await requireAdmin(req, res)) return;
+      const id = req.params.id;
+      const objectId = mongoId(id);
+      const item = isMongoActive()
+        ? await financialCollection(kind).findOne((kind === 'invoices'
+          ? { $or: [...(objectId ? [{ _id: objectId }] : []), { hash: id }, { shortHash: id }] }
+          : objectId ? { _id: objectId } : { _id: null }) as any)
+        : localCollection(kind).get(id) || null;
+      return item ? res.json({ [kind === 'invoices' ? 'invoice' : 'transaction']: item }) : res.status(404).json({ error: 'Record not found' });
+    });
+  }
+  const transactionFields = ['amount', 'type', 'category', 'account', 'intent', 'date', 'notes', 'receiptUrl', 'eventId'] as const;
+  const transactionPatch = (input: Raw) => {
+    const patch: Raw = {};
+    for (const field of transactionFields) if (Object.hasOwn(input, field)) patch[field] = input[field];
+    return patch;
+  };
+  const validTransaction = (item: Raw) => Number.isFinite(item.amount)
+    && ['cash', 'cheque', 'e-transfer', 'credit'].includes(item.type)
+    && ['revenue', 'reimbursement'].includes(item.category)
+    && ['Bank', 'Member Reimbursements', 'Fees', 'Tips'].includes(item.account)
+    && ['payment', 'tip', 'fee', 'reimbursement'].includes(item.intent) && !!iso(item.date);
+  app.post('/api/v2/transactions', async (req, res) => {
+    if (!await requireAdmin(req, res)) return;
+    const transaction = transactionPatch(req.body || {});
+    if (!validTransaction(transaction)) return res.status(400).json({ error: 'Invalid transaction fields' });
+    transaction.date = new Date(transaction.date);
+    if (transaction.eventId) {
+      const showId = await resolveFinancialShow(transaction.eventId);
+      if (!showId || !await getShow(showId)) return res.status(404).json({ error: 'Show not found' });
+      transaction.eventId = mongoId(showId) || showId;
+    }
+    transaction._id = new Types.ObjectId();
+    transaction.createdAt = new Date();
+    const saved = isMongoActive() ? (await financialCollection('transactions').insertOne(transaction), transaction) : transaction;
+    if (!isMongoActive()) localTransactions.set(String(transaction._id), saved);
+    return res.status(201).json({ transaction: saved });
+  });
+  app.patch('/api/v2/transactions/:id', async (req, res) => {
+    if (!await requireAdmin(req, res)) return;
+    const id = req.params.id;
+    const objectId = mongoId(id);
+    const current = isMongoActive() && objectId
+      ? await financialCollection('transactions').findOne({ _id: objectId })
+      : localTransactions.get(id);
+    if (!current) return res.status(404).json({ error: 'Transaction not found' });
+    const patch = transactionPatch(req.body || {});
+    if (patch.eventId) {
+      const showId = await resolveFinancialShow(patch.eventId);
+      if (!showId || !await getShow(showId)) return res.status(404).json({ error: 'Show not found' });
+      patch.eventId = mongoId(showId) || showId;
+    }
+    const next = { ...current, ...patch };
+    if (!validTransaction(next)) return res.status(400).json({ error: 'Invalid transaction fields' });
+    if (patch.date !== undefined) patch.date = new Date(patch.date);
+    if (isMongoActive()) await financialCollection('transactions').updateOne({ _id: objectId! }, { $set: patch });
+    else Object.assign(current, patch);
+    return res.json({ transaction: { ...current, ...patch } });
+  });
+  app.delete('/api/v2/transactions/:id', async (req, res) => {
+    if (!await requireAdmin(req, res)) return;
+    const id = req.params.id;
+    const objectId = mongoId(id);
+    const deleted = isMongoActive() && objectId
+      ? (await financialCollection('transactions').deleteOne({ _id: objectId })).deletedCount
+      : localTransactions.delete(id) ? 1 : 0;
+    return deleted ? res.json({ success: true }) : res.status(404).json({ error: 'Transaction not found' });
+  });
+  app.post('/api/v2/invoices', async (req, res) => {
+    if (!await requireAdmin(req, res)) return;
+    const requestedId = clean(req.body?.eventId);
+    const requestedEvent = requestedId ? await getEvent(requestedId) : null;
+    const selectedShow = requestedId ? await getShow(requestedEvent?.sourceShowId || requestedId) : null;
+    const showId = requestedId ? await resolveFinancialShow(requestedId) : null;
+    const show = showId ? await getShow(showId) : null;
+    if (showId && !show) return res.status(404).json({ error: 'Show not found' });
+    if (!show && (!req.body?.details || typeof req.body.details !== 'object')) return res.status(400).json({ error: 'eventId or details required' });
+    const type = req.body?.type || 'custom';
+    if (!['deposit', 'remaining', 'custom'].includes(type)) return res.status(400).json({ error: 'Invalid invoice type' });
+    const snapshot: Raw = selectedShow ? { ...selectedShow } : show ? { ...show } : { ...req.body.details, eventNumber: 0 };
+    if (showId && show) {
+      const related = isMongoActive()
+        ? await ShowModel.find({ $or: [{ _id: mongoId(showId) }, { linkedId: showId }] }).sort({ date: 1 }).lean() as Raw[]
+        : [...localShows.values()].filter((item) => String(item._id) === showId || String(item.linkedId) === showId)
+          .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      if (related.length > 1) snapshot.show = related.map((item) => item.show).join(', ');
+    }
+    let shortHash = '';
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const candidate = randomBytes(4).toString('hex').slice(0, 5).toUpperCase();
+      const taken = isMongoActive()
+        ? !!await financialCollection('invoices').findOne({ shortHash: candidate }, { projection: { _id: 1 } })
+        : [...localInvoices.values()].some((item) => item.shortHash === candidate);
+      if (!taken) { shortHash = candidate; break; }
+    }
+    if (!shortHash) return res.status(503).json({ error: 'Could not allocate invoice code' });
+    const invoice = {
+      _id: new Types.ObjectId(), hash: randomBytes(16).toString('hex'), shortHash, v2Generated: true,
+      eventId: showId ? mongoId(showId) || showId : null, type,
+      snapshot,
+      customLineItems: Array.isArray(req.body?.customLineItems) ? req.body.customLineItems : [],
+      customTotal: Number.isFinite(req.body?.customTotal) ? req.body.customTotal : undefined,
+      createdAt: new Date(), updatedAt: new Date(),
+    };
+    if (isMongoActive()) await financialCollection('invoices').insertOne(invoice);
+    else localInvoices.set(String(invoice._id), invoice);
+    return res.status(201).json({ invoice, publicUrl: `/api/v2/invoices/public/${invoice.hash}/view` });
+  });
+  return { syncRsvp };
+}

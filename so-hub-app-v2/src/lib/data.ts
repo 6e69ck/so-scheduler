@@ -1,0 +1,50 @@
+import Constants from 'expo-constants';
+import { resolveApiOrigin } from './api-config';
+
+export type User = {
+  id: string; displayName: string; fullName: string; role: 'admin' | 'member'; status: 'pending' | 'approved' | 'rejected';
+  email?: string; gender?: string | null; birthdate?: string | null;
+  pfp?: string | null; description?: string;
+};
+export type Event = {
+  id: string; title: string; description: string; startsAt: string; endsAt: string;
+  location: string; capacity: number | null; goingUserIds: string[]; noUserIds: string[];
+  sourceShowId?: string; status: string;
+};
+export type RosterMember = { id: string; displayName: string; pfp: string | null };
+export type Show = {
+  _id: string; show: string; clientName: string; companyName: string; date: string;
+  startTime: string; endTime: string; location: string; billingAddress: string;
+  billingName: string; billingPhone: string; notes: string;
+  status: 'None' | 'Planning' | 'Confirmed' | 'Completed'; salesAssoc: string;
+  clientPhone: string; clientEmail: string; totalPrice: number; gear: string[];
+  staff: string[]; neededPeople: number; eventNumber?: number; linkedId?: string | null;
+  surcharges: { name: string; value: string }[]; isPublished: boolean; publishedAt?: string | null;
+};
+export type ActiveShow = {
+  id: string; title: string; startsAt: string; endsAt: string; status: string; location: string;
+  clientName: string; clientPhone: string; clientEmail: string; notes: string;
+  gear: string[]; staff: string[]; neededPeople: number;
+};
+export type Transaction = { _id: string; amount: number; type: string; category: string; account: string; intent: string; date: string; notes: string; receiptUrl: string; eventId?: string | null };
+export type Invoice = { _id: string; type: string; eventId?: string | null; shortHash?: string; hash?: string; customTotal?: number; createdAt?: string };
+export type EventDetails = {
+  event: Event;
+  roster: { going: RosterMember[]; notGoing: RosterMember[]; pending: RosterMember[] };
+  admin?: { show: Show | null; transactions: Transaction[]; invoices: Invoice[] };
+};
+export type Post = {
+  id: string; type: 'event' | 'info'; title: string; description: string; body: string;
+  createdAt: string; authorId: string; eventId?: string; attachments: { type: 'link' | 'image' | 'video'; url: string; title?: string }[];
+};
+export type Notification = {
+  id: string; userId: string; type: string; priority: 'high' | 'normal';
+  title: string; body: string; createdAt: string; readAt?: string | null; postId?: string;
+};
+export type Bootstrap = { currentUser: User; users: RosterMember[]; posts: Post[]; events: Event[]; notifications: Notification[] };
+
+export const API_URL = resolveApiOrigin({
+  configuredUrl: process.env.EXPO_PUBLIC_API_URL,
+  hostUri: Constants.expoConfig?.hostUri,
+  development: __DEV__,
+});

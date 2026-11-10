@@ -1,0 +1,90 @@
+import React from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useHub } from '../lib/hub-context';
+import { Event, Post } from '../lib/data';
+import { colors } from './theme';
+import { VectorIcon } from './vector-icon';
+import { router, type Href } from 'expo-router';
+
+export function Screen({ children }: { children: React.ReactNode }) {
+  return <ScrollView style={styles.screen} contentInsetAdjustmentBehavior="never" contentContainerStyle={styles.screenContent} showsVerticalScrollIndicator={false}>{children}</ScrollView>;
+}
+
+function formatEventDate(iso: string) {
+  const date = new Date(iso);
+  return { day: date.toLocaleDateString('en-CA', { day: '2-digit' }), month: date.toLocaleDateString('en-CA', { month: 'short' }).toUpperCase(), weekday: date.toLocaleDateString('en-CA', { weekday: 'long' }) };
+}
+function formatTime(iso: string) { return new Date(iso).toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' }); }
+
+export function EventCard({ event }: { event: Event }) {
+  const { currentUser, rsvp } = useHub();
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState('');
+  const date = formatEventDate(event.startsAt);
+  const response = event.goingUserIds.includes(currentUser.id) ? 'going' : event.noUserIds.includes(currentUser.id) ? 'no' : null;
+  async function choose(next: 'going' | 'no') {
+    setBusy(true); setError('');
+    try { await rsvp(event.id, next); } catch { setError('Could not save your response. Please try again.'); }
+    finally { setBusy(false); }
+  }
+  return <View style={styles.eventCard}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`View details for ${event.title}`} onPress={() => router.push(`/event/${event.id}` as Href)}>
+      <View style={styles.eventTop}><View><Text style={styles.eventMonth}>{date.month}</Text><Text style={styles.eventDay}>{date.day}</Text></View><View style={styles.eventCount}><Text style={styles.goingCountText}>{event.goingUserIds.length} going</Text><VectorIcon name="next" color={colors.muted} size={13} /></View></View>
+      <View style={styles.quoteBlock}><Text style={styles.eventTitle}>{event.title}</Text><Text style={styles.eventMeta}>{date.weekday} · {formatTime(event.startsAt)} – {formatTime(event.endsAt)}</Text><Text style={styles.eventMeta}>{event.location}</Text></View>
+    </Pressable>
+    <View style={styles.eventActions}>
+      <Pressable accessibilityRole="button" disabled={busy} onPress={() => choose('going')} style={[styles.action, response === 'going' ? styles.actionSelected : styles.actionOutline]}><Text style={[styles.actionText, response === 'going' ? styles.actionTextSelected : null]}>Going</Text></Pressable>
+      <Pressable accessibilityRole="button" disabled={busy} onPress={() => choose('no')} style={[styles.action, response === 'no' ? styles.actionNoSelected : styles.actionOutline]}><Text style={styles.actionText}>No</Text></Pressable>
+    </View>
+    {error ? <Text style={styles.error}>{error}</Text> : null}
+  </View>;
+}
+
+export function PostCard({ post }: { post: Post }) {
+  const { users, events } = useHub();
+  const author = users.find((user) => user.id === post.authorId);
+  const event = events.find((item) => item.id === post.eventId);
+  return <Pressable accessibilityRole="button" accessibilityLabel={`View details for ${post.title}`} onPress={() => router.push(`/post/${post.id}` as Href)} style={styles.postCard}>
+    <View style={styles.postTop}><Text style={styles.typeText}>{post.type === 'event' ? 'Event' : 'Info'}</Text><Text style={styles.postDate}>{new Date(post.createdAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}</Text></View>
+    <Text style={styles.postTitle}>{post.title}</Text>
+    {post.description ? <Text style={styles.postDescription}>{post.description}</Text> : null}
+    <Text numberOfLines={5} style={styles.postBody}>{post.body.replace(/\*\*/g, '')}</Text>
+    {event ? <View style={styles.postEvent}><Text style={styles.postEventText}>Event · {new Date(event.startsAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })} · {event.location}</Text></View> : null}
+    <View style={styles.postFooter}><View style={styles.smallAvatar}><Text style={styles.smallAvatarText}>{author?.displayName.slice(0, 1) ?? 'S'}</Text></View><Text style={styles.postAuthor}>Posted by {author?.displayName ?? 'Soaring Eagles'}</Text></View>
+  </Pressable>;
+}
+
+export const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+  screenContent: { padding: 12, paddingBottom: 20 },
+  eventCard: { backgroundColor: colors.panel, borderRadius: 6, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, padding: 12, marginBottom: 8 },
+  eventTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 },
+  eventMonth: { color: colors.accent, fontWeight: '600', fontSize: 12 },
+  eventDay: { color: colors.text, fontWeight: '600', fontSize: 28, lineHeight: 34 },
+  goingCountText: { color: colors.muted, fontSize: 12 },
+  eventCount: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  quoteBlock: { borderLeftWidth: 2, borderLeftColor: colors.accent, paddingLeft: 10, marginBottom: 10 },
+  eventTitle: { color: colors.text, fontSize: 16, fontWeight: '600', marginBottom: 4 },
+  eventMeta: { color: colors.muted, fontSize: 13, marginTop: 3, lineHeight: 18 },
+  eventActions: { flexDirection: 'row', gap: 8 },
+  action: { borderRadius: 4, minHeight: 44, justifyContent: 'center', flex: 1, alignItems: 'center' },
+  actionOutline: { borderWidth: 1, borderColor: colors.line },
+  actionSelected: { backgroundColor: colors.accent },
+  actionNoSelected: { backgroundColor: colors.panelAlt },
+  actionText: { color: colors.text, fontWeight: '600', fontSize: 14 },
+  actionTextSelected: { color: colors.accentInk },
+  error: { color: colors.danger, fontSize: 12, marginTop: 8 },
+  postCard: { backgroundColor: colors.panel, borderRadius: 6, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, padding: 12, marginBottom: 8 },
+  postTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
+  typeText: { color: colors.accent, fontSize: 12, fontWeight: '500' },
+  postDate: { color: colors.muted, fontSize: 12 },
+  postTitle: { color: colors.text, fontWeight: '600', fontSize: 18 },
+  postDescription: { color: colors.text, fontSize: 14, marginTop: 4 },
+  postBody: { color: colors.muted, fontSize: 14, lineHeight: 20, marginTop: 8 },
+  postEvent: { borderLeftWidth: 2, borderLeftColor: colors.accent, paddingLeft: 8, marginTop: 10 },
+  postEventText: { color: colors.text, fontSize: 13 },
+  postFooter: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
+  smallAvatar: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.panelAlt, alignItems: 'center', justifyContent: 'center' },
+  smallAvatarText: { color: colors.accent, fontSize: 11 },
+  postAuthor: { color: colors.muted, fontSize: 12 },
+});
