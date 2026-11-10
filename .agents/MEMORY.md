@@ -6,7 +6,7 @@ Routing only. Consult at most five linked sources for a task; verify repository 
 
 - **API, auth, schemas, migration, development relay** → [`so-api-v2`](memory/projects/so-api-v2/README.md); trigger words: Express, Mongo, JWT, schema, V1, Show, invoice, transaction, import, relay.
 - **Shared Hub product behavior** → [`so-hub-v2`](memory/projects/so-hub-v2/README.md); trigger words: posts, events, RSVP, notifications, mentions, calendar, palette.
-- **Native app behavior and UX** → [`so-hub-app-v2`](memory/projects/so-hub-app-v2/README.md); trigger words: Expo, React Native, login flash, event details, admin controls, profile, calendar collapse, design.
+- **Native app behavior and UX** → [`so-hub-app-v2`](memory/projects/so-hub-app-v2/README.md); trigger words: Expo, React Native, login flash, event details, admin controls, profile, calendar collapse, post details, active show, show editor, Markdown, design.
 - **Astro website** → [`so-hub-site-v2`](memory/projects/so-hub-site-v2/README.md); trigger words: Astro, React islands, website mirror, media.
 
 ## Decisions

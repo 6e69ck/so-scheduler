@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { colors } from '../../components/theme';
 import { useHub } from '../../lib/hub-context';
 import type { Post } from '../../lib/data';
 import { VectorIcon } from '../../components/vector-icon';
+import { Markdown } from '../../components/markdown';
 
 export default function PostDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -12,6 +13,8 @@ export default function PostDetailsScreen() {
   const [post, setPost] = useState<Post | null>(null);
   const [error, setError] = useState('');
   const [opening, setOpening] = useState(false);
+  const [imageUri, setImageUri] = useState<string | null>(null);
+  const { width, height } = useWindowDimensions();
   const requestSerial = useRef(0);
   const postId = Array.isArray(id) ? id[0] : id;
 
@@ -42,17 +45,22 @@ export default function PostDetailsScreen() {
   return <ScrollView style={styles.screen} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
     <View style={styles.metadata}><Text style={styles.kind}>{post.type === 'event' ? 'Event' : 'Info'}</Text><Text style={styles.date}>{new Date(post.createdAt).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' })}</Text></View>
     <Text style={styles.title}>{post.title}</Text>
-    {post.description ? <Text style={styles.description}>{post.description}</Text> : null}
-    <Text selectable style={styles.body}>{post.body}</Text>
+    {post.description ? <Markdown value={post.description} /> : null}
+    <Markdown value={post.body} />
     {event ? <Pressable accessibilityRole="button" onPress={() => router.push(`/event/${event.id}` as Href)} style={styles.event}>
       <Text style={styles.eventLabel}>Event details</Text><Text style={styles.eventTitle}>{event.title}</Text>
       <Text style={styles.eventMeta}>{new Date(event.startsAt).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' })}</Text>
       {event.location ? <Text style={styles.eventMeta}>{event.location}</Text> : null}
       <View style={styles.openRow}><Text style={styles.openEvent}>Open event</Text><VectorIcon name="next" color={colors.accent} size={16} /></View>
     </Pressable> : null}
-    {post.attachments.length ? <View style={styles.attachments}><Text style={styles.sectionTitle}>Attachments</Text>{post.attachments.map((attachment, index) => <Pressable key={`${attachment.url}-${index}`} accessibilityRole="link" disabled={opening} onPress={() => { void openAttachment(attachment.url); }} style={styles.attachment}>
-      <Text style={styles.attachmentType}>{attachment.type.toUpperCase()}</Text><Text numberOfLines={2} style={styles.attachmentTitle}>{attachment.title || attachment.url}</Text><View style={styles.openRow}><Text style={styles.openEvent}>Open</Text><VectorIcon name="next" color={colors.accent} size={16} /></View>
+    {post.attachments.length ? <View style={styles.attachments}><Text style={styles.sectionTitle}>Attachments</Text>{post.attachments.map((attachment, index) => attachment.type === 'image' ? <Pressable key={`${attachment.url}-${index}`} accessibilityRole="button" accessibilityLabel={`Open image ${attachment.title || index + 1}`} onPress={() => setImageUri(attachment.url)} style={styles.attachment}>
+      <Image source={{ uri: attachment.url }} style={styles.imagePreview} resizeMode="cover" /><Text numberOfLines={2} style={styles.attachmentTitle}>{attachment.title || 'Image'}</Text>
+    </Pressable> : <Pressable key={`${attachment.url}-${index}`} accessibilityRole="link" disabled={opening} onPress={() => { void openAttachment(attachment.url); }} style={styles.attachment}>
+      <Text style={styles.attachmentType}>{attachment.type === 'video' ? 'VIDEO' : 'LINK'}</Text><Text numberOfLines={2} style={styles.attachmentTitle}>{attachment.title || attachment.url}</Text><View style={styles.openRow}><Text style={styles.openEvent}>{attachment.type === 'video' ? 'Play video' : 'Open link'}</Text><VectorIcon name="next" color={colors.accent} size={16} /></View>
     </Pressable>)}</View> : null}
+    <Modal visible={!!imageUri} animationType="fade" presentationStyle="fullScreen" onRequestClose={() => setImageUri(null)}>
+      <View style={styles.imageViewer}><Pressable accessibilityRole="button" accessibilityLabel="Close image" onPress={() => setImageUri(null)} style={styles.imageClose}><VectorIcon name="close" color={colors.text} /></Pressable>{imageUri ? <Image source={{ uri: imageUri }} style={{ width, height }} resizeMode="contain" /> : null}</View>
+    </Modal>
     <View style={styles.author}><View style={styles.avatar}><Text style={styles.avatarText}>{author?.displayName.slice(0, 1).toUpperCase() || 'S'}</Text></View><Text style={styles.authorText}>Posted by {author?.displayName || 'Soaring Eagles'}</Text></View>
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
   </ScrollView>;
@@ -64,14 +72,12 @@ const styles = StyleSheet.create({
   metadata: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
   kind: { color: colors.accent, fontSize: 12, fontWeight: '600' }, date: { color: colors.muted, fontSize: 12 },
   title: { color: colors.text, fontSize: 20, fontWeight: '700', lineHeight: 27 },
-  description: { color: colors.text, fontSize: 15, lineHeight: 22, marginTop: 10 },
-  body: { color: colors.muted, fontSize: 15, lineHeight: 23, marginTop: 14 },
   event: { backgroundColor: colors.panel, borderLeftWidth: 3, borderLeftColor: colors.accent, padding: 12, marginTop: 18 },
   eventLabel: { color: colors.accent, fontSize: 12, fontWeight: '600' }, eventTitle: { color: colors.text, fontSize: 16, fontWeight: '600', marginTop: 5 },
   eventMeta: { color: colors.muted, fontSize: 13, marginTop: 4 }, openEvent: { color: colors.accent, fontSize: 12, marginTop: 8, fontWeight: '600' }, openRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   attachments: { marginTop: 20 }, sectionTitle: { color: colors.text, fontSize: 14, fontWeight: '600', marginBottom: 8 },
   attachment: { backgroundColor: colors.panel, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, borderRadius: 5, padding: 10, marginBottom: 7 },
-  attachmentType: { color: colors.muted, fontSize: 10, fontWeight: '700' }, attachmentTitle: { color: colors.text, fontSize: 13, marginTop: 4 },
+  attachmentType: { color: colors.muted, fontSize: 10, fontWeight: '700' }, attachmentTitle: { color: colors.text, fontSize: 13, marginTop: 4 }, imagePreview: { width: '100%', height: 220, backgroundColor: colors.panelAlt, borderRadius: 4 }, imageViewer: { flex: 1, backgroundColor: '#000', alignItems: 'center', justifyContent: 'center' }, imageClose: { position: 'absolute', zIndex: 1, top: 24, right: 16, width: 44, height: 44, borderRadius: 22, backgroundColor: '#222', alignItems: 'center', justifyContent: 'center' },
   author: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.line, paddingTop: 12, marginTop: 22 },
   avatar: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.panelAlt, alignItems: 'center', justifyContent: 'center' }, avatarText: { color: colors.accent, fontSize: 13 }, authorText: { color: colors.muted, fontSize: 12 },
   error: { color: colors.danger, fontSize: 13, marginTop: 10 }, button: { backgroundColor: colors.panelAlt, paddingHorizontal: 22, paddingVertical: 11, borderRadius: 5, marginTop: 14 }, buttonText: { color: colors.text },

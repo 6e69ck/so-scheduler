@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { EventDetails, Show, Transaction } from '../lib/data';
 import { API_URL } from '../lib/data';
@@ -142,6 +142,18 @@ export function AdminEventPanel({ detail, onSaved, onDelete }: { detail: EventDe
   const change = (name: keyof Show, value: any) => setForm((prev) => ({ ...prev, [name]: value }));
   const raw = (name: keyof Show) => String(form[name] ?? '');
 
+  const resetEditor = useCallback(() => {
+    if (show) { setForm(show); setGear(show.gear || []); setStaff(show.staff || []); setSurcharges(show.surcharges || []); }
+    setStandalone({ title: event.title, description: event.description, startsAt: torontoInput(event.startsAt), endsAt: torontoInput(event.endsAt), location: event.location, capacity: event.capacity === null ? '' : String(event.capacity), status: event.status });
+    setLinkedVisibility(event.status);
+    setError('');
+  }, [show, event]);
+
+  function toggleEditing() {
+    resetEditor();
+    setEditing((value) => !value);
+  }
+
   function selectParent(parentId: string) {
     const currentParentId = String(form.linkedId || '');
     if (parentId === currentParentId) return;
@@ -178,7 +190,7 @@ export function AdminEventPanel({ detail, onSaved, onDelete }: { detail: EventDe
       const totalPrice = Number(form.totalPrice || 0), neededPeople = Number(form.neededPeople || 0);
       if (!startsAt || !endsAt) { setError('Choose a valid date and start/end time. This local time may not exist because of a daylight-saving change.'); return; }
       if (!Number.isFinite(totalPrice) || !Number.isInteger(neededPeople) || neededPeople < 0) { setError('Enter a valid price and performer count.'); return; }
-      if (surcharges.some((item) => !item.name.trim() || !item.value.trim() || !Number.isFinite(Number.parseFloat(item.value)))) { setError('Each surcharge needs a name and a numeric amount or percentage.'); return; }
+      if (surcharges.some((item) => !item.name.trim() || !/^-?(?:\d+(?:\.\d*)?|\.\d+)%?$/.test(item.value.trim()) || !Number.isFinite(Number.parseFloat(item.value)))) { setError('Each surcharge needs a name and a numeric amount or percentage.'); return; }
       await act(async () => {
         await updateShow(String(show._id), { ...form, date: `${date}T00:00:00.000Z`, startTime, endTime, totalPrice, neededPeople, gear, staff, surcharges });
         if (linkedVisibility !== event.status) await updateEvent(event.id, { status: linkedVisibility });
@@ -221,7 +233,7 @@ export function AdminEventPanel({ detail, onSaved, onDelete }: { detail: EventDe
   }
 
   return <View style={styles.panel}>
-    <View style={styles.heading}><Text style={styles.headingText}>Admin controls</Text><Pressable accessibilityRole="button" onPress={() => setEditing(!editing)}><Text style={styles.link}>{editing ? 'Cancel' : 'Edit'}</Text></Pressable></View>
+    <View style={styles.heading}><Text style={styles.headingText}>Admin controls</Text><Pressable accessibilityRole="button" onPress={toggleEditing}><Text style={styles.link}>{editing ? 'Cancel' : 'Edit'}</Text></Pressable></View>
     {notice ? <Text style={styles.notice}>{notice}</Text> : null}
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
     {editing ? <View>

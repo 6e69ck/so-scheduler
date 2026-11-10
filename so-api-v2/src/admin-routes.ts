@@ -147,10 +147,17 @@ export function registerAdminRoutes(app: Express, context: {
         const date = iso(show.date);
         return date?.slice(0, 10) === today;
       });
-    const names = new Set([user.username, user.displayName, user.fullName].map(staffKey).filter(Boolean));
+    const users = await allUsers();
+    const aliases = (member: User) => [member.username, member.displayName, member.fullName].map(staffKey).filter(Boolean);
+    const legacyAssignmentIsUnique = (candidate: Raw) => Array.isArray(candidate.staff) && candidate.staff.some((rawName: unknown) => {
+      const name = staffKey(rawName);
+      if (!name) return false;
+      const matches = users.filter((member) => aliases(member).includes(name));
+      return matches.length === 1 && matches[0]?.id === user.id;
+    });
     const show = shows.find((candidate) =>
       (Array.isArray(candidate.v2GoingUserIds) && candidate.v2GoingUserIds.includes(user.id))
-      || (Array.isArray(candidate.staff) && candidate.staff.some((name: unknown) => names.has(staffKey(name)))),
+      || legacyAssignmentIsUnique(candidate),
     );
     if (!show) return res.json({ show: null });
     const startsAt = showTimeToIso(show.date, show.startTime);
@@ -433,7 +440,7 @@ export function registerAdminRoutes(app: Express, context: {
     const linkChanged = requestedParentId !== currentParentId;
     if (linkChanged && requestedParentId) {
       const financials = isMongoActive()
-        ? await db().collection('transactions').countDocuments({ eventId: current._id })
+        ? await db().collection('transactions').countDocuments({ eventId: { $in: [current._id, String(current._id)] } })
         : [...localTransactions.values()].filter((item) => String(item.eventId) === String(current._id)).length;
       if (financials) return res.status(409).json({ error: 'Cannot link show with transactions' });
     }

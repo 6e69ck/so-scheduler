@@ -5,6 +5,7 @@ import { Event, Post } from '../lib/data';
 import { colors } from './theme';
 import { VectorIcon } from './vector-icon';
 import { router, type Href } from 'expo-router';
+import { markdownPreview } from './markdown';
 
 export function Screen({ children }: { children: React.ReactNode }) {
   return <ScrollView style={styles.screen} contentInsetAdjustmentBehavior="never" contentContainerStyle={styles.screenContent} showsVerticalScrollIndicator={false}>{children}</ScrollView>;
@@ -48,7 +49,7 @@ export function PostCard({ post }: { post: Post }) {
     <View style={styles.postTop}><Text style={styles.typeText}>{post.type === 'event' ? 'Event' : 'Info'}</Text><Text style={styles.postDate}>{new Date(post.createdAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}</Text></View>
     <Text style={styles.postTitle}>{post.title}</Text>
     {post.description ? <Text style={styles.postDescription}>{post.description}</Text> : null}
-    <Text numberOfLines={5} style={styles.postBody}>{post.body.replace(/\*\*/g, '')}</Text>
+    <Text numberOfLines={5} style={styles.postBody}>{markdownPreview(post.body)}</Text>
     {event ? <View style={styles.postEvent}><Text style={styles.postEventText}>Event · {new Date(event.startsAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })} · {event.location}</Text></View> : null}
     <View style={styles.postFooter}><View style={styles.smallAvatar}><Text style={styles.smallAvatarText}>{author?.displayName.slice(0, 1) ?? 'S'}</Text></View><Text style={styles.postAuthor}>Posted by {author?.displayName ?? 'Soaring Eagles'}</Text></View>
   </Pressable>;
