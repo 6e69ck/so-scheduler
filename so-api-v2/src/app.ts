@@ -9,6 +9,9 @@ import { publicEvent, registerAdminRoutes } from './admin-routes.js';
 import { isActiveAccount, normalizeAccountStatus, type Attachment, type DemoStore, type Event, type Notification, type Post, type User } from './types.js';
 
 const hexId = () => randomBytes(4).toString('hex');
+// This account is the V2 project owner and must retain administrator access.
+// Override the stable V2 user id only when deliberately moving environments.
+const primaryAdminId = process.env.SO_V2_PRIMARY_ADMIN_ID || 'e88a0001';
 const clean = (value: unknown) => typeof value === 'string' ? value.trim() : '';
 const isIso = (value: unknown): value is string => typeof value === 'string'
   && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(value)
@@ -30,10 +33,17 @@ export function createApp(store: DemoStore = createDemoStore(), options: { requi
 
   async function findUserById(id: string): Promise<User | null> {
     if (isMongoActive()) {
-      const doc = await UserModel.findOne({ id }).lean();
-      return (doc as unknown as User) || null;
+      const doc = await UserModel.findOne({ id }).lean() as unknown as User | null;
+      if (!doc) return null;
+      if (doc.id === primaryAdminId && doc.role !== 'admin') {
+        await UserModel.updateOne({ id: doc.id, role: { $ne: 'admin' } }, { $set: { role: 'admin' } });
+        doc.role = 'admin';
+      }
+      return doc;
     }
-    return store.users.find((u) => u.id === id) || null;
+    const user = store.users.find((u) => u.id === id) || null;
+    if (user?.id === primaryAdminId) user.role = 'admin';
+    return user;
   }
 
   async function hiddenEventUserIds(viewer: User, events: Event[] = []): Promise<Set<string>> {
@@ -303,8 +313,10 @@ export function createApp(store: DemoStore = createDemoStore(), options: { requi
     const timestamp = new Date().toISOString();
     if (isMongoActive()) {
       await UserModel.updateOne({ id: user.id }, { lastActiveTime: timestamp });
+      user = await findUserById(user.id) || user;
     } else {
       user.lastActiveTime = timestamp;
+      user = await findUserById(user.id) || user;
     }
 
     const token = await createAuthToken(user);
@@ -638,6 +650,9 @@ export function createApp(store: DemoStore = createDemoStore(), options: { requi
       (patch as Record<string, unknown>)[field] = typeof value === 'string' && !['pfp'].includes(field) ? value.trim() : value;
     }
     if (!Object.keys(patch).length) return res.status(400).json({ error: 'No user fields provided' });
+    if (req.params.id === primaryAdminId && patch.role !== undefined && patch.role !== 'admin') {
+      return res.status(400).json({ error: 'The project owner account must remain an administrator' });
+    }
     if (req.params.id === administrator.id && (patch.role !== undefined || patch.status !== undefined)) {
       return res.status(400).json({ error: 'Administrators cannot change their own role or account status' });
     }
