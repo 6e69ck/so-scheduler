@@ -1,4 +1,5 @@
 import React from 'react';
+import { UserAvatar } from './user-avatar';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useHub } from '../lib/hub-context';
 import { Event, Post } from '../lib/data';
@@ -19,7 +20,7 @@ function formatEventDate(iso: string) {
 function formatTime(iso: string) { return new Date(iso).toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' }); }
 
 export function EventCard({ event, responseOnly = false }: { event: Event; responseOnly?: boolean }) {
-  const { currentUser, rsvp } = useHub();
+  const { currentUser, rsvp, users } = useHub();
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
   const [optimisticResponse, setOptimisticResponse] = React.useState<'going' | 'no' | null | undefined>(undefined);
@@ -27,6 +28,7 @@ export function EventCard({ event, responseOnly = false }: { event: Event; respo
   const serverResponse = event.goingUserIds.includes(currentUser.id) ? 'going' : event.noUserIds.includes(currentUser.id) ? 'no' : null;
   const response = optimisticResponse === undefined ? serverResponse : optimisticResponse;
   const goingCount = event.goingUserIds.length + (serverResponse === 'going' && response !== 'going' ? -1 : serverResponse !== 'going' && response === 'going' ? 1 : 0);
+  const goingIds = response === 'going' ? [...event.goingUserIds, ...(event.goingUserIds.includes(currentUser.id) ? [] : [currentUser.id])] : event.goingUserIds.filter((id) => id !== currentUser.id);
   React.useEffect(() => { setOptimisticResponse(undefined); }, [serverResponse]);
   async function choose(next: 'going' | 'no') {
     const previous = response;
@@ -36,7 +38,7 @@ export function EventCard({ event, responseOnly = false }: { event: Event; respo
     finally { setBusy(false); }
   }
   return <View style={responseOnly ? styles.postEventActions : styles.eventCard}>
-    {responseOnly ? <Text style={styles.responseCount}>{goingCount} going</Text> : <Pressable accessibilityRole="button" accessibilityLabel={`View details for ${event.title}`} onPress={() => router.push(`/event/${event.id}` as Href)}>
+    {responseOnly ? <View style={styles.attendance}><View style={styles.avatarStack}>{goingIds.slice(0, 3).map((id, index) => <View key={id} style={[styles.stackedAvatar, { marginLeft: index ? -9 : 0, zIndex: 3 - index }]}><UserAvatar userId={id} name={users.find((user) => user.id === id)?.displayName || 'N/A'} size={28} /></View>)}</View><Text style={styles.goingCountText}>{goingCount} going</Text></View> : <Pressable accessibilityRole="button" accessibilityLabel={`View details for ${event.title}`} onPress={() => router.push(`/event/${event.id}` as Href)}>
       <View style={styles.eventTop}><View><Text style={styles.eventMonth}>{date.month}</Text><Text style={styles.eventDay}>{date.day}</Text></View><View style={styles.eventCount}><Text style={styles.goingCountText}>{goingCount} going</Text><VectorIcon name="next" color={colors.muted} size={13} /></View></View>
       <View style={styles.quoteBlock}><Text style={styles.eventTitle}>{event.title}</Text><Text style={styles.eventMeta}>{date.weekday} · {formatTime(event.startsAt)} – {formatTime(event.endsAt)}</Text><Text style={styles.eventMeta}>{event.location}</Text></View>
     </Pressable>}
@@ -66,11 +68,11 @@ export function PostCard({ post }: { post: Post }) {
         </Svg>
       </View>}
       {event ? <View style={styles.postEvent}><Text style={styles.postEventText}>Show · {new Date(event.startsAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })} · {event.location}</Text></View> : null}
-      <View style={styles.postFooter}><View style={styles.smallAvatar}><Text style={styles.smallAvatarText}>{author?.displayName.slice(0, 1) ?? 'S'}</Text></View><Text style={styles.postAuthor}>Posted by {author?.displayName ?? 'Soaring Eagles'}</Text></View>
+      <View style={styles.postFooter}><UserAvatar userId={post.authorId} name={author?.displayName ?? 'Soaring Eagles'} size={24} /><Text style={styles.postAuthor}>Posted by {author?.displayName ?? 'Soaring Eagles'}</Text></View>
       {editedAt ? <Text style={styles.postEdited}>Edited at {editedAt}{post.editedBy !== post.authorId ? ` by @${post.editedByUsername || 'admin'}` : ''}</Text> : null}
     </Pressable>
-    {post.type === 'event' && event?.status === 'published' ? <EventCard key={event.id} event={event} responseOnly /> : null}
     {post.attachments.length ? <View style={styles.postAttachments}>{post.attachments.map((attachment, index) => <PostAttachmentPreview key={`${attachment.url}-${index}`} attachment={attachment} compact onImagePress={() => router.push(`/post/${post.id}` as Href)} />)}</View> : null}
+    {post.type === 'event' && event?.status === 'published' ? <EventCard key={event.id} event={event} responseOnly /> : null}
   </View>;
 }
 
@@ -84,7 +86,7 @@ function PostBodyPreview({ value }: { value: string }) {
 export const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   screenContent: { padding: 12, paddingBottom: 20 },
-  edgeToEdge: { paddingHorizontal: 0, paddingTop: 0 },
+  edgeToEdge: { paddingHorizontal: 0, paddingTop: 10 },
   eventCard: { backgroundColor: colors.panel, borderRadius: 6, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, padding: 12, marginBottom: 8 },
   eventTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 },
   eventMonth: { color: colors.accent, fontWeight: '600', fontSize: 12 },
@@ -95,7 +97,9 @@ export const styles = StyleSheet.create({
   eventTitle: { color: colors.text, fontSize: 16, fontWeight: '600', marginBottom: 4 },
   eventMeta: { color: colors.muted, fontSize: 13, marginTop: 3, lineHeight: 18 },
   postEventActions: { marginTop: 12 },
-  responseCount: { color: colors.muted, fontSize: 12, textAlign: 'right', marginBottom: 6 },
+  attendance: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8, minHeight: 32 },
+  avatarStack: { flexDirection: 'row' },
+  stackedAvatar: { borderWidth: 2, borderColor: colors.panel, borderRadius: 16 },
   eventActions: { flexDirection: 'row', gap: 8 },
   action: { borderRadius: 4, minHeight: 44, justifyContent: 'center', flex: 1, alignItems: 'center' },
   actionOutline: { borderWidth: 1, borderColor: colors.line },

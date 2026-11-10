@@ -1,3 +1,4 @@
+import { UserAvatar } from '../../components/user-avatar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
@@ -11,7 +12,7 @@ function MemberList({ title, members, collapsed = false }: { title: string; memb
   const [open, setOpen] = useState(!collapsed);
   return <View style={styles.memberGroup}>
     <Pressable accessibilityRole="button" accessibilityLabel={`${open ? 'Hide' : 'Show'} ${title.toLowerCase()}`} accessibilityState={{ expanded: open }} onPress={() => setOpen((value) => !value)} style={styles.memberHeading}><Text style={styles.memberHeadingText}>{title} · {members.length}</Text><VectorIcon name={open ? 'up' : 'down'} color={colors.accent} /></Pressable>
-    {open ? members.length ? members.map((member) => <Pressable key={member.id} accessibilityRole="button" accessibilityLabel={`View ${member.displayName} profile`} onPress={() => router.push({ pathname: '/member/[id]', params: { id: member.id, name: member.displayName, username: member.username, isRegistered: String(member.isRegistered !== false) } } as Href)} style={styles.memberRow}><View style={styles.memberAvatar}><Text style={styles.memberInitial}>{member.displayName.slice(0, 1).toUpperCase()}</Text></View><Text style={styles.memberName}>{member.displayName}</Text><Text style={styles.profileLink}>Profile</Text></Pressable>) : <Text style={styles.empty}>No members yet.</Text> : null}
+    {open ? members.length ? members.map((member) => <Pressable key={member.id} accessibilityRole="button" accessibilityLabel={`View ${member.displayName} profile`} onPress={() => router.push({ pathname: '/member/[id]', params: { id: member.id, name: member.displayName, username: member.username, isRegistered: String(member.isRegistered !== false) } } as Href)} style={styles.memberRow}><UserAvatar userId={member.id} name={member.displayName} registered={member.isRegistered !== false} size={26} /><Text style={styles.memberName}>{member.displayName}</Text><Text style={styles.profileLink}>Profile</Text></Pressable>) : <Text style={styles.empty}>No members yet.</Text> : null}
   </View>;
 }
 
