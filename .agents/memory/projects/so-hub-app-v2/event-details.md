@@ -1,5 +1,9 @@
 # Show details and attendee roster
 
+[stated] (2026-11-10) Attendee rows are entirely clickable without a redundant Profile label. Going, Not going, and Pending response lists and counts update immediately after a local response, reverting if saving fails.
+
+[observed] (2026-11-10) The response uses a temporary roster projection; successful saves commit the projected state before refreshing. A failed refresh after a successful save keeps the accepted response, while a failed save removes the projection and restores the previous roster.
+
 [stated] (2026-11-10) Users can open a show from the Shows list to see details and RSVP.
 [stated] (2026-11-10) Tapping a show opens full-screen details with a compact back header. Members see its name, date, location, description, Going/No controls, response lists, and expandable pending responses; admins see scheduling administration information and actions.
 [observed] (2026-11-10) Attendee roster entries that do not resolve to a Hub account remain visible as legacy entries and open a profile screen showing Profile: N/A.

@@ -4,6 +4,8 @@ Routing only. Consult at most five linked sources for a task; verify repository 
 
 ## Project features
 
+- **Immediate attendee list updates** → [Show details](memory/projects/so-hub-app-v2/event-details.md); trigger words: optimistic roster, Going Not going Pending, clickable attendee row, redundant Profile label, RSVP rollback.
+
 - **User photos and attendee stacks** → [User avatars](memory/projects/so-hub-app-v2/user-avatars.md); trigger words: PFP, author avatar, overlapping photos, first three going, post RSVP at bottom.
 
 - **Home cards edge to edge** → [Home card layout](memory/projects/so-hub-app-v2/home-card-layout.md); trigger words: square cards, no borders, full width, feed padding.
