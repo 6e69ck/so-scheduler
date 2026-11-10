@@ -476,7 +476,7 @@ export function registerAdminRoutes(app: Express, context: {
     const update: Raw = { $set: patch };
     if (currentParentId && !requestedParentId) update.$unset = { linkedId: 1 };
     const show = isMongoActive()
-      ? await ShowModel.findByIdAndUpdate(current._id, update, { new: true, runValidators: true }).lean() as Raw
+      ? await ShowModel.findByIdAndUpdate(current._id, update, { returnDocument: 'after', runValidators: true }).lean() as Raw
       : Object.assign(current, patch);
     if (!isMongoActive() && currentParentId && !requestedParentId) delete show.linkedId;
     if (!show.linkedId) {

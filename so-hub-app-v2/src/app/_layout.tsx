@@ -4,7 +4,6 @@ import { HubProvider } from '../lib/hub-context';
 import { colors } from '../components/theme';
 import { StatusBar } from 'expo-status-bar';
 import { TopBar } from '../components/top-bar';
-import '../lib/notifications';
 
 export default function RootLayout() {
   return <SafeAreaProvider><StatusBar style="light" /><HubProvider><Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>

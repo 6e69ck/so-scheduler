@@ -333,7 +333,7 @@ export function createApp(store: DemoStore = createDemoStore()) {
     }
     if (!Object.keys(patch).length) return res.status(400).json({ error: 'No profile fields provided' });
     const updated = isMongoActive()
-      ? await UserModel.findOneAndUpdate({ id: user.id }, { $set: patch }, { new: true, runValidators: true }).lean() as User
+      ? await UserModel.findOneAndUpdate({ id: user.id }, { $set: patch }, { returnDocument: 'after', runValidators: true }).lean() as User
       : Object.assign(user, patch);
     return res.json({ user: sanitizeUser(updated) });
   });
@@ -424,7 +424,7 @@ export function createApp(store: DemoStore = createDemoStore()) {
     const editedAt = new Date().toISOString();
     const update = { ...patch, ...mentionData, editedAt, editedBy: editor.id, editedByUsername: editor.username };
     const post = isMongoActive()
-      ? await PostModel.findOneAndUpdate({ id: postId }, { $set: update }, { new: true }).lean() as Post
+      ? await PostModel.findOneAndUpdate({ id: postId }, { $set: update }, { returnDocument: 'after' }).lean() as Post
       : Object.assign(current, update);
     return res.json({ post });
   });
@@ -482,7 +482,7 @@ export function createApp(store: DemoStore = createDemoStore()) {
       const updated = await NotificationModel.findOneAndUpdate(
         { id: req.params.id, userId: user.id },
         { readAt: readTimestamp },
-        { new: true }
+        { returnDocument: 'after' }
       ).lean();
       if (!updated) return res.status(404).json({ error: 'Notification not found' });
       return res.json({ notification: updated });
@@ -622,7 +622,7 @@ export function createApp(store: DemoStore = createDemoStore()) {
       : store.users.find((item) => item.id !== req.params.id && ((patch.email && item.email === patch.email) || (patch.username && item.username === patch.username)))) : null;
     if (duplicate) return res.status(409).json({ error: 'Email or username already exists' });
     const updated = isMongoActive()
-      ? await UserModel.findOneAndUpdate({ id: req.params.id }, { $set: patch }, { new: true, runValidators: true }).lean() as unknown as User | null
+      ? await UserModel.findOneAndUpdate({ id: req.params.id }, { $set: patch }, { returnDocument: 'after', runValidators: true }).lean() as unknown as User | null
       : (() => { const existing = store.users.find((item) => item.id === req.params.id); return existing ? Object.assign(existing, patch) : null; })();
     if (!updated || !updated.id) return res.status(404).json({ error: 'User not found' });
     return res.json({ user: sanitizeUser(updated) });
@@ -644,7 +644,7 @@ export function createApp(store: DemoStore = createDemoStore()) {
     const canonicalStatus = normalizeAccountStatus(nextStatus);
 
     if (isMongoActive()) {
-      const user = await UserModel.findOneAndUpdate({ id: req.params.id }, { status: canonicalStatus }, { new: true }).lean();
+      const user = await UserModel.findOneAndUpdate({ id: req.params.id }, { status: canonicalStatus }, { returnDocument: 'after' }).lean();
       if (!user) return res.status(404).json({ error: 'User not found' });
       return res.json({ user: sanitizeUser(user as unknown as User) });
     }

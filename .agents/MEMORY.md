@@ -19,6 +19,8 @@ Routing only. Consult at most five linked sources for a task; verify repository 
 
 ## Active context and logs
 
+- **Expo Go notification warnings** → [Native notifications](memory/projects/so-hub-app-v2/notifications-and-refresh.md); trigger words: lazy module import, remote push unavailable, Expo Go.
+
 - Current task context: [`active.md`](memory/context/active.md).
 - Daily log: [`2026-11-10.md`](memory/2026-11-10.md).
 - Frozen pre-reorganization docs and context: [`archive`](archive/).

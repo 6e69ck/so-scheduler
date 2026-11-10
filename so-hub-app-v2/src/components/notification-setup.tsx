@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import * as Notifications from 'expo-notifications';
-import { AndroidImportance } from 'expo-notifications';
-import Constants, { AppOwnership } from 'expo-constants';
+import Constants from 'expo-constants';
 import { router, type Href } from 'expo-router';
 import { safeStorage } from '../lib/storage';
 import { colors } from './theme';
-import '../lib/notifications';
+import { loadNotifications, remoteNotificationsSupported } from '../lib/notifications';
 
 const week = 7 * 24 * 60 * 60 * 1000;
 type Preference = { enabled?: boolean; nextPromptAt?: number; token?: string };
@@ -30,10 +28,12 @@ export function NotificationSetup({ currentUserId, registerPushToken, removePush
   const savePreference = useCallback(async (value: Preference) => { await safeStorage.setItem(key, JSON.stringify(value)); }, [key]);
 
   const register = useCallback(async (askPermission: boolean) => {
-    if (Platform.OS === 'android' && Constants.appOwnership === AppOwnership.Expo) {
+    if (!remoteNotificationsSupported) {
       throw new Error('Android remote notifications are not supported in Expo Go. Create and install a development build to enable device alerts. In-app notifications still work here.');
     }
-    if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('default', { name: 'Hub alerts', importance: AndroidImportance.HIGH, vibrationPattern: [0, 250, 150, 250] });
+    const Notifications = await loadNotifications();
+    if (!Notifications) return false;
+    if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('default', { name: 'Hub alerts', importance: Notifications.AndroidImportance.HIGH, vibrationPattern: [0, 250, 150, 250] });
     let permission = await Notifications.getPermissionsAsync();
     if (permission.status !== 'granted' && askPermission) permission = await Notifications.requestPermissionsAsync();
     if (permission.status !== 'granted') return false;
@@ -58,18 +58,26 @@ export function NotificationSetup({ currentUserId, registerPushToken, removePush
   }, [readPreference, register]);
 
   useEffect(() => {
+    if (!remoteNotificationsSupported) return;
     void checkPrompt();
     const subscription = AppState.addEventListener('change', (state) => { if (state === 'active') void checkPrompt(); });
-    const responseListener = Notifications.addNotificationResponseReceivedListener((response) => {
-      const data = response.notification.request.content.data;
-      if (typeof data?.notificationId === 'string') void markNotificationRead(data.notificationId).catch(() => {});
-      if (typeof data?.url === 'string' && data.url.startsWith('/')) router.push(data.url as Href);
-    });
-    void Notifications.getLastNotificationResponseAsync().then((response) => {
-      const data = response?.notification.request.content.data;
-      if (typeof data?.url === 'string' && data.url.startsWith('/')) router.push(data.url as Href);
-    }).catch(() => {});
-    return () => { subscription.remove(); responseListener.remove(); };
+    let disposed = false;
+    let responseListener: { remove(): void } | undefined;
+    void (async () => {
+      const Notifications = await loadNotifications();
+      if (!Notifications || disposed) return;
+      responseListener = Notifications.addNotificationResponseReceivedListener((response) => {
+        const data = response.notification.request.content.data;
+        if (typeof data?.notificationId === 'string') void markNotificationRead(data.notificationId).catch(() => {});
+        if (typeof data?.url === 'string' && data.url.startsWith('/')) router.push(data.url as Href);
+      });
+      void Notifications.getLastNotificationResponseAsync().then((response) => {
+        if (disposed) return;
+        const data = response?.notification.request.content.data;
+        if (typeof data?.url === 'string' && data.url.startsWith('/')) router.push(data.url as Href);
+      }).catch(() => {});
+    })().catch(() => {});
+    return () => { disposed = true; subscription.remove(); responseListener?.remove(); };
   }, [checkPrompt, markNotificationRead]);
 
   async function later() {

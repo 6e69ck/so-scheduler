@@ -8,3 +8,5 @@
 [observed] (2026-11-10) Expo Go on Android is detected before remote token registration and given a development-build explanation; notification callbacks are passed into the setup component to avoid an import cycle with the Hub context.
 
 Depends on [API users and RBAC](../so-api-v2/users-and-rbac.md) and [shared notifications](../so-hub-v2/notifications.md).
+
+[observed] (2026-11-10) When Expo Go still warned despite checking before token registration, deferring the notifications module import until after the Android Expo Go check avoids loading unsupported remote notification code. Device-alert prompts and listeners are skipped there; in-app notifications remain available.
