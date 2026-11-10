@@ -1,4 +1,4 @@
-import { UserAvatar } from '../../components/user-avatar';
+import { PostHeader } from '../../components/post-header';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
@@ -38,7 +38,6 @@ export default function PostDetailsScreen() {
   if (!post && !error) return <View style={styles.center}><ActivityIndicator color={colors.accent} /></View>;
   if (!post) return <View style={styles.center}><Text accessibilityRole="alert" style={styles.error}>{error}</Text><Pressable accessibilityRole="button" onPress={() => { void reload(); }} style={styles.button}><Text style={styles.buttonText}>Retry</Text></Pressable></View>;
 
-  const author = users.find((user) => user.id === post.authorId);
   const event = post.eventId ? events.find((item) => item.id === post.eventId) : null;
   const openAttachment = async (url: string) => {
     setOpening(true);
@@ -47,13 +46,11 @@ export default function PostDetailsScreen() {
     finally { setOpening(false); }
   };
 
-  const editedAt = post.editedAt ? new Date(post.editedAt).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' }) : null;
   return <View style={styles.container}><ScrollView style={styles.screen} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-    <View style={styles.metadata}><Text style={styles.kind}>{post.type === 'event' ? 'Event' : 'Info'}</Text><Text style={styles.date}>{new Date(post.createdAt).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' })}</Text></View>
+    <PostHeader post={post} />
     <Text style={styles.title}>{post.title}</Text>
     {post.description ? <Markdown value={post.description} /> : null}
     <Markdown value={post.body} />
-    {editedAt ? <Text style={styles.edited}>Edited at {editedAt}{post.editedBy !== post.authorId ? ` by @${post.editedByUsername || 'admin'}` : ''}</Text> : null}
     {event ? <Pressable accessibilityRole="button" onPress={() => router.push(`/event/${event.id}` as Href)} style={styles.event}>
       <Text style={styles.eventLabel}>Show details</Text><Text style={styles.eventTitle}>{event.title}</Text>
       <Text style={styles.eventMeta}>{new Date(event.startsAt).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' })}</Text>
@@ -64,7 +61,6 @@ export default function PostDetailsScreen() {
     <Modal visible={!!imageUri} animationType="fade" presentationStyle="fullScreen" onRequestClose={() => setImageUri(null)}>
       <View style={styles.imageViewer}><Pressable accessibilityRole="button" accessibilityLabel="Close image" onPress={() => setImageUri(null)} style={styles.imageClose}><VectorIcon name="close" color={colors.text} /></Pressable>{imageUri ? <Image source={{ uri: imageUri }} style={{ width, height }} resizeMode="contain" /> : null}</View>
     </Modal>
-    <View style={styles.author}><UserAvatar userId={post.authorId} name={author?.displayName || 'Soaring Eagles'} size={28} /><Text style={styles.authorText}>Posted by {author?.displayName || 'Soaring Eagles'}</Text></View>
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
     {post.type === 'event' && event?.status === 'published' ? <EventCard key={event.id} event={event} responseOnly /> : null}
   </ScrollView>{currentUser.role === 'admin' ? <Pressable accessibilityRole="button" accessibilityLabel="Edit post" onPress={() => setEditVisible(true)} style={styles.editFab}><VectorIcon name="edit" color={colors.accentInk} size={21} /></Pressable> : null}<EditPostModal post={post} visible={editVisible} onClose={() => setEditVisible(false)} users={users} onDelete={async () => { await deletePost(post.id); setEditVisible(false); router.back(); }} onSave={async (patch) => { const updated = await updatePost(post.id, patch); setPost(updated); }} /></View>;

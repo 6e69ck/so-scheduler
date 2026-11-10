@@ -1,5 +1,6 @@
 import React from 'react';
 import { UserAvatar } from './user-avatar';
+import { PostHeader } from './post-header';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useHub } from '../lib/hub-context';
 import { Event, Post } from '../lib/data';
@@ -51,14 +52,12 @@ export function EventCard({ event, responseOnly = false }: { event: Event; respo
 }
 
 export function PostCard({ post }: { post: Post }) {
-  const { users, events } = useHub();
-  const author = users.find((user) => user.id === post.authorId);
+  const { events } = useHub();
   const event = events.find((item) => item.id === post.eventId);
-  const editedAt = post.editedAt ? new Date(post.editedAt).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' }) : null;
   const shortDescription = post.description.trim();
   return <View style={styles.postCard}>
     <Pressable accessibilityRole="button" accessibilityLabel={`View details for ${post.title}`} onPress={() => router.push(`/post/${post.id}` as Href)}>
-      <View style={styles.postTop}><Text style={styles.typeText}>{post.type === 'event' ? 'Event' : 'Info'}</Text><Text style={styles.postDate}>{new Date(post.createdAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}</Text></View>
+      <PostHeader post={post} />
       <Text style={styles.postTitle}>{post.title}</Text>
       {shortDescription ? <Text style={styles.postDescription}>{shortDescription}</Text> : <View style={styles.postPreview}>
         <PostBodyPreview value={post.body} />
@@ -68,8 +67,6 @@ export function PostCard({ post }: { post: Post }) {
         </Svg>
       </View>}
       {event ? <View style={styles.postEvent}><Text style={styles.postEventText}>Show · {new Date(event.startsAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })} · {event.location}</Text></View> : null}
-      <View style={styles.postFooter}><UserAvatar userId={post.authorId} name={author?.displayName ?? 'Soaring Eagles'} size={24} /><Text style={styles.postAuthor}>Posted by {author?.displayName ?? 'Soaring Eagles'}</Text></View>
-      {editedAt ? <Text style={styles.postEdited}>Edited at {editedAt}{post.editedBy !== post.authorId ? ` by @${post.editedByUsername || 'admin'}` : ''}</Text> : null}
     </Pressable>
     {post.attachments.length ? <View style={styles.postAttachments}>{post.attachments.map((attachment, index) => <PostAttachmentPreview key={`${attachment.url}-${index}`} attachment={attachment} compact onImagePress={() => router.push(`/post/${post.id}` as Href)} />)}</View> : null}
     {post.type === 'event' && event?.status === 'published' ? <EventCard key={event.id} event={event} responseOnly /> : null}
@@ -97,7 +94,7 @@ export const styles = StyleSheet.create({
   eventTitle: { color: colors.text, fontSize: 16, fontWeight: '600', marginBottom: 4 },
   eventMeta: { color: colors.muted, fontSize: 13, marginTop: 3, lineHeight: 18 },
   postEventActions: { marginTop: 12 },
-  attendance: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8, minHeight: 32 },
+  attendance: { flexDirection: 'row', alignItems: 'center', gap: 3, marginBottom: 8, minHeight: 32 },
   avatarStack: { flexDirection: 'row' },
   stackedAvatar: { borderWidth: 2, borderColor: colors.panel, borderRadius: 16 },
   eventActions: { flexDirection: 'row', gap: 8 },

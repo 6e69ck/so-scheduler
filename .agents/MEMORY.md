@@ -4,6 +4,8 @@ Routing only. Consult at most five linked sources for a task; verify repository 
 
 ## Project features
 
+- **Compact post headers** → [Post headers](memory/projects/so-hub-app-v2/post-headers.md); trigger words: poster top left, type top right, edited time date, no Posted by, attendee photo spacing.
+
 - **Immediate attendee list updates** → [Show details](memory/projects/so-hub-app-v2/event-details.md); trigger words: optimistic roster, Going Not going Pending, clickable attendee row, redundant Profile label, RSVP rollback.
 
 - **User photos and attendee stacks** → [User avatars](memory/projects/so-hub-app-v2/user-avatars.md); trigger words: PFP, author avatar, overlapping photos, first three going, post RSVP at bottom.
