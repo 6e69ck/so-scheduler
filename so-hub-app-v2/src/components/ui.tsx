@@ -18,7 +18,7 @@ function formatEventDate(iso: string) {
 }
 function formatTime(iso: string) { return new Date(iso).toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' }); }
 
-export function EventCard({ event }: { event: Event }) {
+export function EventCard({ event, responseOnly = false }: { event: Event; responseOnly?: boolean }) {
   const { currentUser, rsvp } = useHub();
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
@@ -35,14 +35,14 @@ export function EventCard({ event }: { event: Event }) {
     catch { setOptimisticResponse(previous); setError('Could not save response. Reverted.'); setTimeout(() => setError(''), 2800); }
     finally { setBusy(false); }
   }
-  return <View style={styles.eventCard}>
-    <Pressable accessibilityRole="button" accessibilityLabel={`View details for ${event.title}`} onPress={() => router.push(`/event/${event.id}` as Href)}>
+  return <View style={responseOnly ? styles.postEventActions : styles.eventCard}>
+    {responseOnly ? <Text style={styles.responseCount}>{goingCount} going</Text> : <Pressable accessibilityRole="button" accessibilityLabel={`View details for ${event.title}`} onPress={() => router.push(`/event/${event.id}` as Href)}>
       <View style={styles.eventTop}><View><Text style={styles.eventMonth}>{date.month}</Text><Text style={styles.eventDay}>{date.day}</Text></View><View style={styles.eventCount}><Text style={styles.goingCountText}>{goingCount} going</Text><VectorIcon name="next" color={colors.muted} size={13} /></View></View>
       <View style={styles.quoteBlock}><Text style={styles.eventTitle}>{event.title}</Text><Text style={styles.eventMeta}>{date.weekday} · {formatTime(event.startsAt)} – {formatTime(event.endsAt)}</Text><Text style={styles.eventMeta}>{event.location}</Text></View>
-    </Pressable>
+    </Pressable>}
     <View style={styles.eventActions}>
-      <Pressable accessibilityRole="button" disabled={busy} onPress={() => choose('going')} style={[styles.action, response === 'going' ? styles.actionSelected : styles.actionOutline]}><Text style={[styles.actionText, response === 'going' ? styles.actionTextSelected : null]}>Going</Text></Pressable>
-      <Pressable accessibilityRole="button" disabled={busy} onPress={() => choose('no')} style={[styles.action, response === 'no' ? styles.actionNoSelected : styles.actionOutline]}><Text style={[styles.actionText, response === 'no' && styles.actionTextSelected]}>No</Text></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Going to ${event.title}`} accessibilityState={{ selected: response === 'going' }} disabled={busy} onPress={() => choose('going')} style={[styles.action, response === 'going' ? styles.actionSelected : styles.actionOutline]}><Text style={[styles.actionText, response === 'going' ? styles.actionTextSelected : null]}>Going</Text></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Not going to ${event.title}`} accessibilityState={{ selected: response === 'no' }} disabled={busy} onPress={() => choose('no')} style={[styles.action, response === 'no' ? styles.actionNoSelected : styles.actionOutline]}><Text style={[styles.actionText, response === 'no' && styles.actionTextSelected]}>No</Text></Pressable>
     </View>
     {error ? <Text style={styles.error}>{error}</Text> : null}
   </View>;
@@ -69,6 +69,7 @@ export function PostCard({ post }: { post: Post }) {
       <View style={styles.postFooter}><View style={styles.smallAvatar}><Text style={styles.smallAvatarText}>{author?.displayName.slice(0, 1) ?? 'S'}</Text></View><Text style={styles.postAuthor}>Posted by {author?.displayName ?? 'Soaring Eagles'}</Text></View>
       {editedAt ? <Text style={styles.postEdited}>Edited at {editedAt}{post.editedBy !== post.authorId ? ` by @${post.editedByUsername || 'admin'}` : ''}</Text> : null}
     </Pressable>
+    {post.type === 'event' && event?.status === 'published' ? <EventCard key={event.id} event={event} responseOnly /> : null}
     {post.attachments.length ? <View style={styles.postAttachments}>{post.attachments.map((attachment, index) => <PostAttachmentPreview key={`${attachment.url}-${index}`} attachment={attachment} compact onImagePress={() => router.push(`/post/${post.id}` as Href)} />)}</View> : null}
   </View>;
 }
@@ -92,6 +93,8 @@ export const styles = StyleSheet.create({
   quoteBlock: { borderLeftWidth: 2, borderLeftColor: colors.accent, paddingLeft: 10, marginBottom: 10 },
   eventTitle: { color: colors.text, fontSize: 16, fontWeight: '600', marginBottom: 4 },
   eventMeta: { color: colors.muted, fontSize: 13, marginTop: 3, lineHeight: 18 },
+  postEventActions: { marginTop: 12 },
+  responseCount: { color: colors.muted, fontSize: 12, textAlign: 'right', marginBottom: 6 },
   eventActions: { flexDirection: 'row', gap: 8 },
   action: { borderRadius: 4, minHeight: 44, justifyContent: 'center', flex: 1, alignItems: 'center' },
   actionOutline: { borderWidth: 1, borderColor: colors.line },

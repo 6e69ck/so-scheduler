@@ -6,6 +6,7 @@ import { useHub } from '../../lib/hub-context';
 import type { Post } from '../../lib/data';
 import { VectorIcon } from '../../components/vector-icon';
 import { Markdown } from '../../components/markdown';
+import { EventCard } from '../../components/ui';
 import { EditPostModal } from '../../components/edit-post-modal';
 import { PostAttachmentPreview } from '../../components/post-attachment-preview';
 
@@ -58,6 +59,7 @@ export default function PostDetailsScreen() {
       {event.location ? <Text style={styles.eventMeta}>{event.location}</Text> : null}
       <View style={styles.openRow}><Text style={styles.openEvent}>Open show</Text><VectorIcon name="next" color={colors.accent} size={16} /></View>
     </Pressable> : null}
+    {post.type === 'event' && event?.status === 'published' ? <EventCard key={event.id} event={event} responseOnly /> : null}
     {post.attachments.length ? <View style={styles.attachments}><Text style={styles.sectionTitle}>Attachments</Text>{post.attachments.map((attachment, index) => <View key={`${attachment.url}-${index}`} style={styles.attachment}><PostAttachmentPreview attachment={attachment} onImagePress={setImageUri} onLinkPress={(url) => { if (!opening) void openAttachment(url); }} /></View>)}</View> : null}
     <Modal visible={!!imageUri} animationType="fade" presentationStyle="fullScreen" onRequestClose={() => setImageUri(null)}>
       <View style={styles.imageViewer}><Pressable accessibilityRole="button" accessibilityLabel="Close image" onPress={() => setImageUri(null)} style={styles.imageClose}><VectorIcon name="close" color={colors.text} /></Pressable>{imageUri ? <Image source={{ uri: imageUri }} style={{ width, height }} resizeMode="contain" /> : null}</View>

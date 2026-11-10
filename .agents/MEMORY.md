@@ -4,6 +4,8 @@ Routing only. Consult at most five linked sources for a task; verify repository 
 
 ## Project features
 
+- **Join shows from event posts** → [Post show RSVPs](memory/projects/so-hub-app-v2/post-show-rsvp.md); trigger words: Going, No, feed RSVP, join from post, event post response.
+
 - **Confirmed post deletion** → [Post deletion](memory/projects/so-api-v2/post-deletion.md); trigger words: delete post, remove post, confirmation, linked show preservation.
 - **Attachment menu above button** → [Attachment type menu](memory/projects/so-hub-app-v2/attachment-type-menu.md); trigger words: add attachment, Link Image Video, anchored popup.
 - **Legacy approval grouping** → [Management](memory/projects/so-hub-app-v2/account-lifecycle-management.md); trigger words: legacy accounts, waiting for approval, collapsed group.
