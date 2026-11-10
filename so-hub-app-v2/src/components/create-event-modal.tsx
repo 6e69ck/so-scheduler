@@ -5,6 +5,7 @@ import type { Event } from '../lib/data';
 import { colors } from './theme';
 import { parseTorontoDateTime } from '../lib/date-time';
 import { VectorIcon } from './vector-icon';
+import { MaterialDateField, MaterialTimeField } from './material-date-time-picker';
 
 type EventInput = Pick<Event, 'title' | 'description' | 'startsAt' | 'endsAt' | 'location' | 'capacity'>;
 
@@ -42,8 +43,8 @@ export function CreateEventModal({ visible, onClose, onSubmit }: { visible: bool
         <Field label="Event title *" value={title} onChangeText={setTitle} placeholder="Harbourfront Festival" />
         <Field label="Description" value={description} onChangeText={setDescription} placeholder="What should members know?" multiline />
         <Field label="Location *" value={location} onChangeText={setLocation} placeholder="Venue or address" />
-        <Field label="Date * (YYYY-MM-DD)" value={date} onChangeText={setDate} placeholder="2026-11-21" />
-        <View style={styles.row}><View style={styles.half}><Field label="Start (HH:MM)" value={start} onChangeText={setStart} placeholder="14:00" /></View><View style={styles.half}><Field label="End (HH:MM)" value={end} onChangeText={setEnd} placeholder="17:00" /></View></View>
+        <MaterialDateField label="Date *" value={date} onChange={setDate} />
+        <View style={styles.row}><MaterialTimeField label="Start" value={start} dateValue={date} onChange={setStart} /><MaterialTimeField label="End" value={end} dateValue={date} onChange={setEnd} /></View>
         <Field label="Capacity (optional)" value={capacity} onChangeText={setCapacity} placeholder="Unlimited" keyboardType="numeric" />
         <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: publishToFeed }} onPress={() => setPublishToFeed(!publishToFeed)} style={styles.checkboxRow}><View style={[styles.checkbox, publishToFeed && styles.checked]}>{publishToFeed ? <VectorIcon name="check" color={colors.accentInk} size={14} /> : null}</View><Text style={styles.checkboxLabel}>Also publish a post on Home</Text></Pressable>
         {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}

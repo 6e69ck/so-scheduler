@@ -5,6 +5,7 @@ import { API_URL } from '../lib/data';
 import { useHub } from '../lib/hub-context';
 import { colors } from './theme';
 import { parseTorontoDateTime, parseTorontoInput, torontoInput } from '../lib/date-time';
+import { MaterialDateField, MaterialTimeField } from './material-date-time-picker';
 
 type TextFieldProps = { label: string; value: string; onChangeText: (value: string) => void; multiline?: boolean; keyboardType?: 'numeric' | 'numbers-and-punctuation' | 'decimal-pad' | 'phone-pad' | 'email-address'; placeholder?: string; editable?: boolean };
 function TextField({ label, ...props }: TextFieldProps) {
@@ -16,25 +17,6 @@ function Selector({ label, value, values, onChange, disabled = false }: { label:
 function DisclosureSection({ title, children }: { title: string; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   return <View style={styles.disclosure}><Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((value) => !value)} style={styles.disclosureHeader}><Text style={styles.disclosureTitle}>{title}</Text><Text style={styles.disclosureAction}>{open ? 'Collapse' : 'Expand'}</Text></Pressable>{open ? <View style={styles.disclosureBody}>{children}</View> : null}</View>;
-}
-function TimeField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  const [visible, setVisible] = useState(false);
-  const [hour, setHour] = useState(Number(value.split(':')[0]) || 0);
-  const [minute, setMinute] = useState(Number(value.split(':')[1]) || 0);
-  function open() { setHour(Number(value.split(':')[0]) || 0); setMinute(Number(value.split(':')[1]) || 0); setVisible(true); }
-  function display() { const suffix = hour < 12 ? 'AM' : 'PM'; return `${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${suffix}`; }
-  return <View style={styles.field}>
-    <Text style={styles.label}>{label}</Text>
-    <Pressable accessibilityRole="button" accessibilityLabel={`${label}, ${value || 'not set'}`} onPress={open} style={styles.timeButton}><Text style={styles.timeValue}>{/^\d{2}:\d{2}$/.test(value) ? display() : 'Select time'}</Text><Text style={styles.timeHint}>Choose time</Text></Pressable>
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={() => setVisible(false)}>
-      <View style={styles.modalBackdrop}><View style={styles.timeModal}>
-        <Text style={styles.timeModalTitle}>Select {label.toLowerCase()}</Text><Text style={styles.timePreview}>{String(hour).padStart(2, '0')}:{String(minute).padStart(2, '0')} · {display()}</Text>
-        <Text style={styles.label}>Hour</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.timeOptions}>{Array.from({ length: 24 }, (_, n) => <Pressable key={n} accessibilityRole="button" accessibilityState={{ selected: hour === n }} onPress={() => setHour(n)} style={[styles.timeOption, hour === n && styles.timeOptionSelected]}><Text style={[styles.timeOptionText, hour === n && styles.optionTextSelected]}>{String(n).padStart(2, '0')}</Text></Pressable>)}</ScrollView>
-        <Text style={styles.label}>Minute</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.timeOptions}>{Array.from({ length: 60 }, (_, n) => <Pressable key={n} accessibilityRole="button" accessibilityState={{ selected: minute === n }} onPress={() => setMinute(n)} style={[styles.timeOption, minute === n && styles.timeOptionSelected]}><Text style={[styles.timeOptionText, minute === n && styles.optionTextSelected]}>{String(n).padStart(2, '0')}</Text></Pressable>)}</ScrollView>
-        <View style={styles.row}><View style={styles.half}><Button label="Cancel" onPress={() => setVisible(false)} /></View><View style={styles.half}><Button label="Set time" onPress={() => { onChange(`${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`); setVisible(false); }} /></View></View>
-      </View></View>
-    </Modal>
-  </View>;
 }
 function TokenEditor({ label, values, onChange, placeholder }: { label: string; values: string[]; onChange: (values: string[]) => void; placeholder: string }) {
   const [entry, setEntry] = useState('');
@@ -205,7 +187,10 @@ export function AdminEventPanel({ detail, onSaved, onDelete }: { detail: EventDe
       await act(async () => { await updateEvent(event.id, { title: standalone.title.trim(), description: standalone.description.trim(), startsAt, endsAt, location: standalone.location.trim(), capacity, status: standalone.status }); setEditing(false); }, 'Event saved.');
     }
   }
-  function invoiceUrl(hash: string) { return `${API_URL}/api/v2/invoices/public/${encodeURIComponent(hash)}/view`; }
+  function invoiceUrl(hash: string) {
+    const adminOrigin = process.env.EXPO_PUBLIC_ADMIN_URL?.replace(/\/$/, '');
+    return adminOrigin ? `${adminOrigin}/en/inv/${encodeURIComponent(hash)}` : `${API_URL}/api/v2/invoices/public/${encodeURIComponent(hash)}/view`;
+  }
   async function customInvoice() {
     const lines = customItems.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
       const [description, ...amountParts] = line.split('|');
@@ -255,23 +240,21 @@ export function AdminEventPanel({ detail, onSaved, onDelete }: { detail: EventDe
         <TextField label="Private show notes" value={raw('notes')} onChangeText={(value) => change('notes', value)} multiline placeholder="Notes for the team and administrators" />
 
         <DisclosureSection title="Date / Time">
-          <TextField label="Show date" value={raw('date').slice(0, 10)} onChangeText={(value) => change('date', value)} placeholder="YYYY-MM-DD" keyboardType="numbers-and-punctuation" />
-          <View style={styles.row}><View style={styles.half}><TimeField label="Start time" value={raw('startTime')} onChange={(value) => change('startTime', value)} /></View><View style={styles.half}><TimeField label="End time" value={raw('endTime')} onChange={(value) => change('endTime', value)} /></View></View>
+          <MaterialDateField label="Show date" value={raw('date').slice(0, 10)} onChange={(value) => change('date', value)} />
+          <View style={styles.row}><MaterialTimeField label="Start time" value={raw('startTime')} dateValue={raw('date').slice(0, 10)} onChange={(value) => change('startTime', value)} /><MaterialTimeField label="End time" value={raw('endTime')} dateValue={raw('date').slice(0, 10)} onChange={(value) => change('endTime', value)} /></View>
         </DisclosureSection>
 
-        <DisclosureSection title="Billing">
+        <DisclosureSection title="Billing & Billing Contact">
           <TextField label="Sales associate" value={raw('salesAssoc')} onChangeText={(value) => change('salesAssoc', value)} editable={!form.linkedId} placeholder="Account representative" />
           <TextField label="Billing address" value={raw('billingAddress')} onChangeText={(value) => change('billingAddress', value)} editable={!form.linkedId} multiline placeholder="Address for invoices" />
+          <TextField label="Billing contact name" value={raw('billingName')} onChangeText={(value) => change('billingName', value)} editable={!form.linkedId} placeholder="Name on invoice" />
+          <TextField label="Billing contact phone" value={raw('billingPhone')} onChangeText={(value) => change('billingPhone', value)} editable={!form.linkedId} keyboardType="phone-pad" placeholder="Phone number" />
         </DisclosureSection>
         <DisclosureSection title="Client Contact">
           <TextField label="Client name" value={raw('clientName')} onChangeText={(value) => change('clientName', value)} editable={!form.linkedId} placeholder="Contact person" />
           <TextField label="Company or organization" value={raw('companyName')} onChangeText={(value) => change('companyName', value)} editable={!form.linkedId} placeholder="Optional" />
           <TextField label="Client phone" value={raw('clientPhone')} onChangeText={(value) => change('clientPhone', value)} editable={!form.linkedId} keyboardType="phone-pad" placeholder="Phone number" />
           <TextField label="Client email" value={raw('clientEmail')} onChangeText={(value) => change('clientEmail', value)} editable={!form.linkedId} keyboardType="email-address" placeholder="name@example.com" />
-        </DisclosureSection>
-        <DisclosureSection title="Billing Contact">
-          <TextField label="Billing contact name" value={raw('billingName')} onChangeText={(value) => change('billingName', value)} editable={!form.linkedId} placeholder="Name on invoice" />
-          <TextField label="Billing contact phone" value={raw('billingPhone')} onChangeText={(value) => change('billingPhone', value)} editable={!form.linkedId} keyboardType="phone-pad" placeholder="Phone number" />
         </DisclosureSection>
         <DisclosureSection title="Price">
           <TextField label="Contract amount (CAD)" value={raw('totalPrice')} onChangeText={(value) => change('totalPrice', value.replace(/[^0-9.]/g, ''))} editable={!form.linkedId} keyboardType="decimal-pad" placeholder="0.00" />
@@ -290,8 +273,8 @@ export function AdminEventPanel({ detail, onSaved, onDelete }: { detail: EventDe
         <TextField label="Event title" value={standalone.title} onChangeText={(value) => setStandalone((prev) => ({ ...prev, title: value }))} />
         <TextField label="Description" value={standalone.description} onChangeText={(value) => setStandalone((prev) => ({ ...prev, description: value }))} multiline />
         <DisclosureSection title="Date / Time">
-          <TextField label="Event date" value={standalone.startsAt.slice(0, 10)} onChangeText={(value) => setStandalone((prev) => ({ ...prev, startsAt: `${value} ${prev.startsAt.slice(11, 16)}`, endsAt: `${value} ${prev.endsAt.slice(11, 16)}` }))} placeholder="YYYY-MM-DD" keyboardType="numbers-and-punctuation" />
-          <View style={styles.row}><View style={styles.half}><TimeField label="Start time" value={standalone.startsAt.slice(11, 16)} onChange={(time) => setStandalone((prev) => ({ ...prev, startsAt: `${prev.startsAt.slice(0, 10)} ${time}` }))} /></View><View style={styles.half}><TimeField label="End time" value={standalone.endsAt.slice(11, 16)} onChange={(time) => setStandalone((prev) => ({ ...prev, endsAt: `${prev.endsAt.slice(0, 10)} ${time}` }))} /></View></View>
+          <MaterialDateField label="Event date" value={standalone.startsAt.slice(0, 10)} onChange={(value) => setStandalone((prev) => ({ ...prev, startsAt: `${value} ${prev.startsAt.slice(11, 16)}`, endsAt: `${value} ${prev.endsAt.slice(11, 16)}` }))} />
+          <View style={styles.row}><MaterialTimeField label="Start time" value={standalone.startsAt.slice(11, 16)} dateValue={standalone.startsAt.slice(0, 10)} onChange={(time) => setStandalone((prev) => ({ ...prev, startsAt: `${prev.startsAt.slice(0, 10)} ${time}` }))} /><MaterialTimeField label="End time" value={standalone.endsAt.slice(11, 16)} dateValue={standalone.endsAt.slice(0, 10)} onChange={(time) => setStandalone((prev) => ({ ...prev, endsAt: `${prev.endsAt.slice(0, 10)} ${time}` }))} /></View>
         </DisclosureSection>
         <TextField label="Location" value={standalone.location} onChangeText={(value) => setStandalone((prev) => ({ ...prev, location: value }))} />
         <TextField label="Capacity" value={standalone.capacity} onChangeText={(value) => setStandalone((prev) => ({ ...prev, capacity: value.replace(/[^0-9]/g, '') }))} keyboardType="numeric" />

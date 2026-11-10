@@ -1,4 +1,4 @@
-import type { ActiveShow, Bootstrap, Event, EventDetails, Invoice, Post, Show, Transaction } from './data';
+import type { ActiveShow, Bootstrap, Event, EventDetails, Invoice, Notification as HubNotification, Post, PostAttachment, Show, Transaction, User } from './data';
 import { ApiClient, ApiError } from './api-client';
 
 export const TOKEN_KEY = 'so_hub_token';
@@ -103,11 +103,32 @@ export class HubSession {
     this.update({ ...this.state, data: { ...this.state.data, posts: [result.post, ...this.state.data.posts], events: result.event ? [result.event, ...this.state.data.events] : this.state.data.events } });
   };
   postDetails = async (postId: string) => (await this.authorized<{ post: Post }>(`/posts/${encodeURIComponent(postId)}`, 'GET')).result.post;
+  updatePost = async (postId: string, patch: Pick<Post, 'title' | 'description' | 'body'> & { attachments?: PostAttachment[] }) => {
+    const { result, revision } = await this.authorized<{ post: Post }>(`/posts/${encodeURIComponent(postId)}`, 'PATCH', patch);
+    if (revision === this.revision && this.state.status === 'authenticated') this.update({ ...this.state, data: { ...this.state.data, posts: this.state.data.posts.map((item) => item.id === postId ? result.post : item) } });
+    return result.post;
+  };
+  updateProfile = async (patch: Pick<User, 'displayName' | 'fullName' | 'description' | 'birthdate' | 'gender' | 'phone' | 'pfp'>) => {
+    const { result, revision } = await this.authorized<{ user: User }>('/users/me', 'PATCH', patch);
+    if (revision === this.revision && this.state.status === 'authenticated') this.update({ ...this.state, data: { ...this.state.data, currentUser: result.user } });
+    return result.user;
+  };
   getActiveShow = async () => (await this.authorized<{ show: ActiveShow | null }>('/active-show', 'GET')).result.show;
   listShows = async () => (await this.authorized<{ shows: Show[] }>('/shows', 'GET')).result.shows;
   refresh = async () => {
     const { result, revision } = await this.authorized<Bootstrap>('/bootstrap', 'GET');
     if (revision === this.revision && this.state.status === 'authenticated') this.update({ ...this.state, data: result });
+  };
+  markNotificationRead = async (notificationId: string) => {
+    const { result, revision } = await this.authorized<{ notification: HubNotification }>(`/notifications/${encodeURIComponent(notificationId)}/read`, 'PATCH');
+    if (revision === this.revision && this.state.status === 'authenticated') this.update({ ...this.state, data: { ...this.state.data, notifications: this.state.data.notifications.map((item) => item.id === notificationId ? result.notification : item) } });
+    return result.notification;
+  };
+  registerPushToken = async (token: string, platform: 'ios' | 'android') => {
+    await this.authorized<{ success: boolean }>('/push-tokens', 'POST', { token, platform });
+  };
+  removePushToken = async (token: string) => {
+    await this.authorized<{ success: boolean }>('/push-tokens', 'DELETE', { token });
   };
   private async authorized<T>(path: string, method: string, body?: unknown) {
     const state = this.state;

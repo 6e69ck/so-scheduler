@@ -9,3 +9,5 @@
 - [Event financials](event-financials.md)
 - [Active show and post detail endpoints](active-show-and-post-details.md)
 - [Development API relay](development-api-relay.md)
+- [Post Editing And Profile](post-editing-and-profile.md)
+- [Legacy Invoice Url](legacy-invoice-url.md)

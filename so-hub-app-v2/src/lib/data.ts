@@ -3,7 +3,7 @@ import { resolveApiOrigin } from './api-config';
 
 export type User = {
   id: string; displayName: string; fullName: string; role: 'admin' | 'member'; status: 'pending' | 'approved' | 'rejected';
-  email?: string; gender?: string | null; birthdate?: string | null;
+  email?: string; gender?: string | null; birthdate?: string | null; phone?: string | null;
   pfp?: string | null; description?: string;
 };
 export type Event = {
@@ -35,8 +35,9 @@ export type EventDetails = {
 };
 export type Post = {
   id: string; type: 'event' | 'info'; title: string; description: string; body: string;
-  createdAt: string; authorId: string; eventId?: string; attachments: { type: 'link' | 'image' | 'video'; url: string; title?: string }[];
+  createdAt: string; authorId: string; eventId?: string; editedAt?: string; editedBy?: string; editedByUsername?: string; attachments: { type: 'link' | 'image' | 'video'; url: string; title?: string }[];
 };
+export type PostAttachment = { type: 'link' | 'image' | 'video'; url: string; title?: string };
 export type Notification = {
   id: string; userId: string; type: string; priority: 'high' | 'normal';
   title: string; body: string; createdAt: string; readAt?: string | null; postId?: string;

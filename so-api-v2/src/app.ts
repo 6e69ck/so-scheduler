@@ -3,7 +3,7 @@ import express, { type Request, type Response } from 'express';
 import mongoose from 'mongoose';
 import { createDemoStore } from './demo-data.js';
 import { createAuthToken, hashPassword, verifyAuthToken, verifyPassword } from './auth.js';
-import { EventModel, NotificationModel, PostModel, UserModel } from './db.js';
+import { EventModel, NotificationModel, PostModel, PushTokenModel, UserModel } from './db.js';
 import { publicEvent, registerAdminRoutes } from './admin-routes.js';
 import type { Attachment, DemoStore, Event, Notification, Post, User } from './types.js';
 
@@ -25,6 +25,7 @@ function directoryUser(target: User, viewer: User) {
 
 export function createApp(store: DemoStore = createDemoStore()) {
   const isMongoActive = () => mongoose.connection.readyState === 1;
+  const demoPushTokens = new Map<string, { userId: string; platform: 'ios' | 'android' }>();
 
   async function findUserById(id: string): Promise<User | null> {
     if (isMongoActive()) {
@@ -122,6 +123,29 @@ export function createApp(store: DemoStore = createDemoStore()) {
 
     if (isMongoActive() && createdNotifications.length > 0) {
       await NotificationModel.insertMany(createdNotifications);
+    }
+    const notificationByUser = new Map(createdNotifications.map((item) => [item.userId, item]));
+    const tokens = isMongoActive()
+      ? await PushTokenModel.find({ userId: { $in: approved.map((item) => item.id) } }).lean()
+      : [...demoPushTokens.entries()].filter(([, item]) => notificationByUser.has(item.userId)).map(([token, item]) => ({ token, userId: item.userId }));
+    const messages = tokens.flatMap((entry: any) => {
+      const notification = notificationByUser.get(entry.userId);
+      return notification ? [{ to: entry.token, title: notification.title, body: notification.body,
+        priority: notification.priority === 'high' ? 'high' : 'default', channelId: 'default',
+        data: { url: `/post/${post.id}`, postId: post.id, notificationId: notification.id, priority: notification.priority } }] : [];
+    });
+    for (let offset = 0; offset < messages.length; offset += 100) {
+      const batch = messages.slice(offset, offset + 100);
+      try {
+        const response = await fetch('https://exp.host/--/api/v2/push/send', { method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/json' }, body: JSON.stringify(batch) });
+        if (!response.ok) throw new Error(`Expo push returned ${response.status}`);
+        const result = await response.json() as { data?: { status?: string; details?: { error?: string } }[] };
+        const invalid = (result.data || []).flatMap((ticket, index) => ticket.status === 'error' && ticket.details?.error === 'DeviceNotRegistered' ? [batch[index]?.to] : []).filter((token): token is string => typeof token === 'string');
+        if (invalid.length && isMongoActive()) await PushTokenModel.deleteMany({ token: { $in: invalid } });
+        else if (invalid.length) for (const token of invalid) demoPushTokens.delete(token);
+      } catch (error) {
+        console.warn('[so-api-v2] Push delivery failed:', error instanceof Error ? error.message : error);
+      }
     }
   }
 
@@ -263,6 +287,28 @@ export function createApp(store: DemoStore = createDemoStore()) {
     return res.json({ user: sanitizeUser(user) });
   });
 
+  app.patch('/api/v2/users/me', async (req, res) => {
+    const user = await requireApproved(req, res);
+    if (!user) return;
+    const allowed = ['displayName', 'fullName', 'description', 'birthdate', 'gender', 'phone', 'pfp'] as const;
+    const patch: Partial<User> = {};
+    for (const key of allowed) {
+      if (!Object.hasOwn(req.body || {}, key)) continue;
+      const value = req.body[key];
+      if (value !== null && typeof value !== 'string') return res.status(400).json({ error: `Invalid ${key}` });
+      if (key === 'pfp' && typeof value === 'string' && value.length > 850_000) return res.status(413).json({ error: 'Profile photo is too large' });
+      if (key === 'pfp' && typeof value === 'string' && value && !/^https?:\/\//i.test(value) && !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(value)) return res.status(400).json({ error: 'Profile photo must be an HTTPS URL or a supported image' });
+      if (key === 'birthdate' && typeof value === 'string' && value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) return res.status(400).json({ error: 'Birthdate must use YYYY-MM-DD' });
+      if (['displayName', 'fullName'].includes(key) && (typeof value !== 'string' || !value.trim())) return res.status(400).json({ error: `${key} cannot be empty` });
+      patch[key] = typeof value === 'string' && key !== 'pfp' ? value.trim() as never : value as never;
+    }
+    if (!Object.keys(patch).length) return res.status(400).json({ error: 'No profile fields provided' });
+    const updated = isMongoActive()
+      ? await UserModel.findOneAndUpdate({ id: user.id }, { $set: patch }, { new: true, runValidators: true }).lean() as User
+      : Object.assign(user, patch);
+    return res.json({ user: sanitizeUser(updated) });
+  });
+
   // ==========================================
   // CORE APP DATA ENDPOINTS
   // ==========================================
@@ -314,6 +360,43 @@ export function createApp(store: DemoStore = createDemoStore()) {
     return post ? res.json({ post }) : res.status(404).json({ error: 'Post not found' });
   });
 
+  app.patch('/api/v2/posts/:id', async (req, res) => {
+    const editor = await requireAdmin(req, res);
+    if (!editor) return;
+    const postId = req.params.id;
+    const current = isMongoActive()
+      ? await PostModel.findOne({ id: postId }).lean() as Post | null
+      : store.posts.find((item) => item.id === postId) || null;
+    if (!current) return res.status(404).json({ error: 'Post not found' });
+    const patch: Partial<Post> = {};
+    for (const key of ['title', 'description', 'body'] as const) {
+      if (Object.hasOwn(req.body || {}, key)) {
+        if (typeof req.body[key] !== 'string' || (key !== 'description' && !req.body[key].trim())) {
+          return res.status(400).json({ error: `Invalid post ${key}` });
+        }
+        patch[key] = key === 'title' || key === 'description' ? req.body[key].trim() : req.body[key];
+      }
+    }
+    if (Object.hasOwn(req.body || {}, 'attachments')) {
+      if (!Array.isArray(req.body.attachments) || req.body.attachments.length > 20
+        || req.body.attachments.some((item: unknown) => !item || typeof item !== 'object'
+          || !['link', 'image', 'video'].includes((item as Attachment).type)
+          || typeof (item as Attachment).url !== 'string')) {
+        return res.status(400).json({ error: 'Invalid post attachments' });
+      }
+      patch.attachments = req.body.attachments as Attachment[];
+    }
+    if (!Object.keys(patch).length) return res.status(400).json({ error: 'No editable post fields provided' });
+    const nextText = `${patch.description ?? current.description} ${patch.body ?? current.body}`;
+    const mentionData = await mentions(nextText);
+    const editedAt = new Date().toISOString();
+    const update = { ...patch, ...mentionData, editedAt, editedBy: editor.id, editedByUsername: editor.username };
+    const post = isMongoActive()
+      ? await PostModel.findOneAndUpdate({ id: postId }, { $set: update }, { new: true }).lean() as Post
+      : Object.assign(current, update);
+    return res.json({ post });
+  });
+
   app.get('/api/v2/events', async (req, res) => {
     const user = await requireApproved(req, res);
     if (!user) return;
@@ -332,6 +415,27 @@ export function createApp(store: DemoStore = createDemoStore()) {
       return res.json({ notifications });
     }
     res.json({ notifications: store.notifications.filter((item) => item.userId === user.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) });
+  });
+
+  app.post('/api/v2/push-tokens', async (req, res) => {
+    const user = await requireApproved(req, res);
+    if (!user) return;
+    const token = clean(req.body?.token);
+    const platform = req.body?.platform;
+    if (!/^Expo(?:nent)?PushToken\[[^\]]+\]$/.test(token) || !['ios', 'android'].includes(platform)) return res.status(400).json({ error: 'Valid Expo push token and platform required' });
+    const updatedAt = new Date().toISOString();
+    if (isMongoActive()) await PushTokenModel.updateOne({ token }, { $set: { token, userId: user.id, platform, updatedAt } }, { upsert: true });
+    else demoPushTokens.set(token, { userId: user.id, platform });
+    return res.json({ success: true });
+  });
+
+  app.delete('/api/v2/push-tokens', async (req, res) => {
+    const user = await requireApproved(req, res);
+    if (!user) return;
+    const token = clean(req.body?.token);
+    if (isMongoActive()) await PushTokenModel.deleteOne({ userId: user.id, token });
+    else if (demoPushTokens.get(token)?.userId === user.id) demoPushTokens.delete(token);
+    return res.json({ success: true });
   });
 
   app.patch('/api/v2/notifications/:id/read', async (req, res) => {

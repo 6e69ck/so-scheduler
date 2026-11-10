@@ -13,18 +13,25 @@ export default function HomeScreen() {
   const { posts, currentUser, createPost, refresh, getActiveShow } = useHub();
   const [modalVisible, setModalVisible] = useState(false);
   const [activeShow, setActiveShow] = useState<ActiveShow | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const isAdmin = currentUser.role === 'admin';
 
+  const refreshHome = useCallback(async () => {
+    setRefreshing(true);
+    const results = await Promise.allSettled([refresh(), getActiveShow()]);
+    const activeShowResult = results[1];
+    if (activeShowResult.status === 'fulfilled') setActiveShow(activeShowResult.value);
+    setRefreshing(false);
+  }, [getActiveShow, refresh]);
+
   useFocusEffect(useCallback(() => {
-    let focused = true;
-    void refresh().catch(() => {});
-    void getActiveShow().then((show) => { if (focused) setActiveShow(show); }).catch(() => { if (focused) setActiveShow(null); });
-    return () => { focused = false; };
-  }, [getActiveShow, refresh]));
+    void refreshHome().catch(() => {});
+    return undefined;
+  }, [refreshHome]));
 
   return (
     <View style={styles.container}>
-      <Screen>
+      <Screen refreshing={refreshing} onRefresh={() => { void refreshHome(); }}>
         {activeShow ? <ActiveShowCard key={activeShow.id} show={activeShow} currentUser={currentUser} /> : null}
         {posts
           .slice()

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useHub } from '../lib/hub-context';
 import { Event, Post } from '../lib/data';
 import { colors } from './theme';
@@ -7,8 +7,8 @@ import { VectorIcon } from './vector-icon';
 import { router, type Href } from 'expo-router';
 import { markdownPreview } from './markdown';
 
-export function Screen({ children }: { children: React.ReactNode }) {
-  return <ScrollView style={styles.screen} contentInsetAdjustmentBehavior="never" contentContainerStyle={styles.screenContent} showsVerticalScrollIndicator={false}>{children}</ScrollView>;
+export function Screen({ children, refreshing = false, onRefresh }: { children: React.ReactNode; refreshing?: boolean; onRefresh?: () => void }) {
+  return <ScrollView style={styles.screen} contentInsetAdjustmentBehavior="never" contentContainerStyle={styles.screenContent} showsVerticalScrollIndicator={false} refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} colors={[colors.accent]} /> : undefined}>{children}</ScrollView>;
 }
 
 function formatEventDate(iso: string) {
@@ -45,6 +45,7 @@ export function PostCard({ post }: { post: Post }) {
   const { users, events } = useHub();
   const author = users.find((user) => user.id === post.authorId);
   const event = events.find((item) => item.id === post.eventId);
+  const editedAt = post.editedAt ? new Date(post.editedAt).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' }) : null;
   return <Pressable accessibilityRole="button" accessibilityLabel={`View details for ${post.title}`} onPress={() => router.push(`/post/${post.id}` as Href)} style={styles.postCard}>
     <View style={styles.postTop}><Text style={styles.typeText}>{post.type === 'event' ? 'Event' : 'Info'}</Text><Text style={styles.postDate}>{new Date(post.createdAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}</Text></View>
     <Text style={styles.postTitle}>{post.title}</Text>
@@ -52,6 +53,7 @@ export function PostCard({ post }: { post: Post }) {
     <Text numberOfLines={5} style={styles.postBody}>{markdownPreview(post.body)}</Text>
     {event ? <View style={styles.postEvent}><Text style={styles.postEventText}>Event · {new Date(event.startsAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })} · {event.location}</Text></View> : null}
     <View style={styles.postFooter}><View style={styles.smallAvatar}><Text style={styles.smallAvatarText}>{author?.displayName.slice(0, 1) ?? 'S'}</Text></View><Text style={styles.postAuthor}>Posted by {author?.displayName ?? 'Soaring Eagles'}</Text></View>
+    {editedAt ? <Text style={styles.postEdited}>Edited at {editedAt}{post.editedBy !== post.authorId ? ` by @${post.editedByUsername || 'admin'}` : ''}</Text> : null}
   </Pressable>;
 }
 
@@ -88,4 +90,5 @@ export const styles = StyleSheet.create({
   smallAvatar: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.panelAlt, alignItems: 'center', justifyContent: 'center' },
   smallAvatarText: { color: colors.accent, fontSize: 11 },
   postAuthor: { color: colors.muted, fontSize: 12 },
+  postEdited: { color: colors.muted, fontSize: 11, marginTop: 6 },
 });

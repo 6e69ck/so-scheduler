@@ -52,6 +52,9 @@ export interface Post {
   attachments: Attachment[];
   mentionedUserIds: string[];
   mentionEveryone: boolean;
+  editedAt?: IsoTime;
+  editedBy?: string;
+  editedByUsername?: string;
 }
 
 export interface Notification {

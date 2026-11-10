@@ -1,0 +1,50 @@
+import { useEffect, useState } from 'react';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import type { Post, PostAttachment } from '../lib/data';
+import { colors } from './theme';
+import { VectorIcon } from './vector-icon';
+
+export function EditPostModal({ post, visible, onClose, onSave }: { post: Post; visible: boolean; onClose: () => void; onSave: (patch: Pick<Post, 'title' | 'description' | 'body'> & { attachments: PostAttachment[] }) => Promise<void> }) {
+  const [title, setTitle] = useState(post.title);
+  const [description, setDescription] = useState(post.description);
+  const [body, setBody] = useState(post.body);
+  const [attachments, setAttachments] = useState<PostAttachment[]>(post.attachments);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (visible) { setTitle(post.title); setDescription(post.description); setBody(post.body); setAttachments(post.attachments); setError(''); } }, [post, visible]);
+  async function save() {
+    if (!title.trim() || !body.trim()) { setError('Title and body are required.'); return; }
+    setBusy(true); setError('');
+    if (attachments.some((item) => !item.url.trim())) { setError('Each attachment needs a URL.'); return; }
+    try { await onSave({ title: title.trim(), description: description.trim(), body: body.trim(), attachments: attachments.map((item) => ({ ...item, url: item.url.trim(), title: item.title?.trim() })).filter((item) => item.url) }); onClose(); }
+    catch (caught) { setError(caught instanceof Error ? caught.message : 'Could not save post.'); }
+    finally { setBusy(false); }
+  }
+  return <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}><KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View style={styles.header}><Text style={styles.headerTitle}>Edit post</Text><Pressable accessibilityRole="button" accessibilityLabel="Close editor" onPress={onClose} style={styles.close}><VectorIcon name="close" color={colors.text} /></Pressable></View>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <Field label="Title" value={title} onChangeText={setTitle} placeholder="Post title" />
+        <Field label="Short description" value={description} onChangeText={setDescription} placeholder="Optional summary" />
+        <Field label="Body (Markdown supported)" value={body} onChangeText={setBody} placeholder="Write the post" multiline />
+        <Text style={styles.label}>Attachments</Text>
+        {attachments.map((item, index) => <View key={`${index}-${item.type}`} style={styles.attachmentRow}>
+          <View style={styles.attachmentType}>{(['link', 'image', 'video'] as const).map((type) => <Pressable key={type} accessibilityRole="button" accessibilityLabel={`Set attachment ${index + 1} type to ${type}`} onPress={() => setAttachments((all) => all.map((attachment, current) => current === index ? { ...attachment, type } : attachment))} style={[styles.typeChoice, item.type === type && styles.typeSelected]}><Text style={[styles.typeText, item.type === type && styles.typeSelectedText]}>{type}</Text></Pressable>)}</View>
+          <Field label={`Attachment ${index + 1} URL`} value={item.url} onChangeText={(url) => setAttachments((all) => all.map((attachment, current) => current === index ? { ...attachment, url } : attachment))} placeholder="https://…" />
+          <Field label="Display name (optional)" value={item.title || ''} onChangeText={(title) => setAttachments((all) => all.map((attachment, current) => current === index ? { ...attachment, title } : attachment))} placeholder="Attachment name" />
+          <Pressable accessibilityRole="button" onPress={() => setAttachments((all) => all.filter((_, current) => current !== index))} style={styles.removeAttachment}><Text style={styles.removeText}>Remove attachment</Text></Pressable>
+        </View>)}
+        {attachments.length < 20 ? <Pressable accessibilityRole="button" onPress={() => setAttachments((all) => [...all, { type: 'link', url: '' }])} style={styles.addAttachment}><Text style={styles.addText}>Add attachment</Text></Pressable> : null}
+        {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+        <Pressable accessibilityRole="button" disabled={busy} onPress={() => { void save(); }} style={[styles.save, busy && styles.disabled]}><Text style={styles.saveText}>{busy ? 'Saving…' : 'Save changes'}</Text></Pressable>
+      </ScrollView>
+    </KeyboardAvoidingView></SafeAreaView>
+  </Modal>;
+}
+
+function Field({ label, ...props }: { label: string; value: string; onChangeText: (value: string) => void; placeholder: string; multiline?: boolean }) {
+  return <View style={styles.field}><Text style={styles.label}>{label}</Text><TextInput {...props} placeholderTextColor={colors.muted} style={[styles.input, props.multiline && styles.multiline]} textAlignVertical={props.multiline ? 'top' : 'center'} /></View>;
+}
+
+const styles = StyleSheet.create({ safe: { flex: 1, backgroundColor: colors.background }, header: { height: 52, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.panel, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line }, headerTitle: { color: colors.text, fontSize: 18, fontWeight: '600', flex: 1 }, close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }, content: { padding: 14, paddingBottom: 36 }, field: { marginBottom: 12 }, label: { color: colors.text, fontSize: 12, fontWeight: '600', marginBottom: 6 }, input: { minHeight: 46, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.panel, color: colors.text, borderRadius: 5, paddingHorizontal: 11, fontSize: 14 }, multiline: { minHeight: 190, paddingTop: 10, textAlignVertical: 'top' }, error: { color: colors.danger, fontSize: 13, marginBottom: 8 }, save: { minHeight: 48, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', borderRadius: 5, marginTop: 10 }, saveText: { color: colors.accentInk, fontWeight: '700' }, disabled: { opacity: 0.5 }, attachmentRow: { borderWidth: 1, borderColor: colors.line, backgroundColor: colors.panel, padding: 10, marginBottom: 10, borderRadius: 5 }, attachmentType: { flexDirection: 'row', gap: 8, marginBottom: 10 }, typeChoice: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: 4, backgroundColor: colors.background }, typeSelected: { backgroundColor: colors.accent }, typeText: { color: colors.text, fontSize: 12 }, typeSelectedText: { color: colors.accentInk, fontWeight: '700' }, removeAttachment: { alignSelf: 'flex-start', paddingVertical: 8 }, removeText: { color: colors.danger, fontSize: 12 }, addAttachment: { minHeight: 42, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.accent, marginBottom: 12, borderRadius: 4 }, addText: { color: colors.accent, fontWeight: '600' } });

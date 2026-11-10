@@ -11,3 +11,7 @@
 - [Admin show editor](admin-show-editor.md)
 - [Post details and active show](post-details-and-active-show.md)
 - [Markdown and attachments](markdown-and-attachments.md)
+- [Notifications And Refresh](notifications-and-refresh.md)
+- [Profile Editing](profile-editing.md)
+- [Material Date Time Pickers](material-date-time-pickers.md)
+- [Edit Posts](edit-posts.md)

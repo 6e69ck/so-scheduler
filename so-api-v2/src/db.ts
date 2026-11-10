@@ -47,6 +47,7 @@ const PostSchema = new Schema<Post>({
   attachments: { type: [{ type: { type: String }, url: String, title: String }], default: [] },
   mentionedUserIds: { type: [String], default: [] },
   mentionEveryone: { type: Boolean, default: false },
+  editedAt: String, editedBy: String, editedByUsername: String,
 }, { timestamps: false, versionKey: false });
 
 const NotificationSchema = new Schema<Notification>({
@@ -69,6 +70,15 @@ export const PostModel: mongoose.Model<Post> =
   (mongoose.models.PostV2 as mongoose.Model<Post>) || mongoose.model<Post>('PostV2', PostSchema, 'posts');
 export const NotificationModel: mongoose.Model<Notification> =
   (mongoose.models.NotificationV2 as mongoose.Model<Notification>) || mongoose.model<Notification>('NotificationV2', NotificationSchema, 'notifications');
+
+const PushTokenSchema = new Schema({
+  userId: { type: String, required: true, index: true },
+  token: { type: String, required: true, unique: true },
+  platform: { type: String, enum: ['ios', 'android'], required: true },
+  updatedAt: { type: String, required: true },
+}, { timestamps: false, versionKey: false });
+export const PushTokenModel = (mongoose.models.PushTokenV2 as mongoose.Model<any>)
+  || mongoose.model<any>('PushTokenV2', PushTokenSchema, 'pushTokens');
 
 // V1 calls these documents Event, but V2 keeps the imported copies in `shows` so
 // the normalized Hub events can occupy `events`. Preserve every V1 field and

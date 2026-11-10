@@ -13,6 +13,7 @@ import {
 import { colors } from './theme';
 import { parseTorontoDateTime } from '../lib/date-time';
 import { VectorIcon } from './vector-icon';
+import { MaterialDateField, MaterialTimeField } from './material-date-time-picker';
 
 interface CreatePostModalProps {
   visible: boolean;
@@ -197,51 +198,9 @@ export function CreatePostModal({ visible, onClose, onSubmit }: CreatePostModalP
                 onChangeText={setLocation}
               />
 
-              <View style={styles.row}>
-                <View style={styles.half}>
-                  <Text style={styles.label}>Start Date * (YYYY-MM-DD)</Text>
-                  <TextInput
-                    style={styles.input}
-                    placeholder="2026-11-20"
-                    placeholderTextColor={colors.muted}
-                    value={startDate}
-                    onChangeText={setStartDate}
-                  />
-                </View>
-                <View style={styles.half}>
-                  <Text style={styles.label}>Start Time (HH:MM, Toronto)</Text>
-                  <TextInput
-                    style={styles.input}
-                    placeholder="14:00"
-                    placeholderTextColor={colors.muted}
-                    value={startTime}
-                    onChangeText={setStartTime}
-                  />
-                </View>
-              </View>
+              <View style={styles.row}><MaterialDateField label="Start date *" value={startDate} onChange={setStartDate} /><MaterialTimeField label="Start time" value={startTime} dateValue={startDate} onChange={setStartTime} /></View>
 
-              <View style={styles.row}>
-                <View style={styles.half}>
-                  <Text style={styles.label}>End Date (Optional)</Text>
-                  <TextInput
-                    style={styles.input}
-                    placeholder="2026-11-20"
-                    placeholderTextColor={colors.muted}
-                    value={endDate}
-                    onChangeText={setEndDate}
-                  />
-                </View>
-                <View style={styles.half}>
-                  <Text style={styles.label}>End Time (HH:MM, Toronto)</Text>
-                  <TextInput
-                    style={styles.input}
-                    placeholder="17:00"
-                    placeholderTextColor={colors.muted}
-                    value={endTime}
-                    onChangeText={setEndTime}
-                  />
-                </View>
-              </View>
+              <View style={styles.row}><MaterialDateField label="End date (optional)" value={endDate} onChange={setEndDate} /><MaterialTimeField label="End time" value={endTime} dateValue={endDate || startDate} onChange={setEndTime} /></View>
 
               <Text style={styles.label}>Capacity (Max attendees, optional)</Text>
               <TextInput
