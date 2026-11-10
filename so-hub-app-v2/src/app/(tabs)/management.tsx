@@ -23,9 +23,38 @@ export default function ManagementScreen() {
   const save = async () => {
     if (!selected) return;
     setSaving(true);
-    try { const updated = await hub.updateManagedUser(selected.id, form); setUsers((items) => items.map((item) => item.id === updated.id ? updated : item)); setSelected(null); }
+    try {
+      const updated = await hub.updateManagedUser(selected.id, {
+        email: form.email, username: form.username, displayName: form.displayName, fullName: form.fullName,
+        birthdate: form.birthdate, gender: form.gender, description: form.description, phone: form.phone,
+      });
+      setUsers((items) => items.map((item) => item.id === updated.id ? updated : item));
+      if (form.role !== selected.role || form.status !== selected.status) {
+        setSelected(updated);
+        Alert.alert('Details saved', 'Access changes were not included. Save them separately below.');
+      } else setSelected(null);
+    }
     catch (error) { Alert.alert('Could not save user', error instanceof Error ? error.message : 'Try again.'); }
     finally { setSaving(false); }
+  };
+  const saveAccess = () => {
+    if (!selected || (form.role === selected.role && form.status === selected.status)) return;
+    Alert.alert('Save access changes?', 'These settings change account access. Profile details are saved separately.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Save access', onPress: () => { void (async () => {
+        setSaving(true);
+        try {
+          const updated = await hub.updateManagedAccess(selected.id, {
+            role: form.role || selected.role, status: form.status || selected.status,
+            expectedRole: selected.role, expectedStatus: selected.status,
+          });
+          setUsers((items) => items.map((item) => item.id === updated.id ? updated : item));
+          setSelected(updated);
+          setForm((previous) => ({ ...previous, role: updated.role, status: updated.status }));
+        } catch (error) { Alert.alert('Could not change access', error instanceof Error ? error.message : 'Try again.'); }
+        finally { setSaving(false); }
+      })(); } },
+    ]);
   };
   const userRow = (user: User) => <Pressable key={user.id} accessibilityRole="button" onPress={() => open(user)} style={styles.row}><View style={styles.rowText}><Text style={styles.name}>{user.displayName || user.fullName}</Text><Text style={styles.meta}>@{user.username} · {user.email}</Text></View><Text style={styles.edit}>Edit</Text></Pressable>;
   return <Screen refreshing={loading} onRefresh={() => { void load(); }}>
@@ -45,11 +74,14 @@ export default function ManagementScreen() {
           {(['email', 'username', 'displayName', 'fullName', 'birthdate', 'gender', 'phone', 'description'] as const).map((field) => <View key={field} style={styles.field}><Text style={styles.label}>{field === 'displayName' ? 'Display name' : field === 'fullName' ? 'Full name' : field[0]!.toUpperCase() + field.slice(1)}</Text><TextInput value={String(form[field] ?? '')} onChangeText={(value) => setForm((prev) => ({ ...prev, [field]: value }))} autoCapitalize={field === 'email' || field === 'username' ? 'none' : 'sentences'} style={styles.input} /></View>)}
           {selected?.id === hub.currentUser.id ? <Text style={styles.meta}>Your own account status and access role can’t be changed here.</Text> : <>
             <Text style={styles.label}>Account status</Text><View style={styles.choices}>{states.map((status) => <Pressable key={status} onPress={() => setForm((prev) => ({ ...prev, status }))} style={[styles.choice, form.status === status && styles.choiceSelected]}><Text style={[styles.choiceText, form.status === status && styles.choiceTextSelected]}>{status}</Text></Pressable>)}</View>
-            <Text style={styles.label}>Access</Text><View style={styles.choices}>{(['member', 'admin'] as const).map((role) => <Pressable key={role} onPress={() => setForm((prev) => ({ ...prev, role }))} style={[styles.choice, form.role === role && styles.choiceSelected]}><Text style={[styles.choiceText, form.role === role && styles.choiceTextSelected]}>{role}</Text></Pressable>)}</View>
+            <Text style={styles.label}>Access</Text>{selected?.role === 'admin'
+              ? <Text style={styles.meta}>Administrator roles are retained. Suspend the account to restrict access.</Text>
+              : <View style={styles.choices}>{(['member', 'admin'] as const).map((role) => <Pressable key={role} onPress={() => setForm((prev) => ({ ...prev, role }))} style={[styles.choice, form.role === role && styles.choiceSelected]}><Text style={[styles.choiceText, form.role === role && styles.choiceTextSelected]}>{role}</Text></Pressable>)}</View>}
+            <Pressable accessibilityRole="button" disabled={saving || (form.role === selected?.role && form.status === selected?.status)} onPress={saveAccess} style={[styles.accessSave, (saving || (form.role === selected?.role && form.status === selected?.status)) && styles.disabled]}><Text style={styles.action}>Save access changes</Text></Pressable>
           </>}
         </ScrollView>
       </View>
     </Modal>
   </Screen>;
 }
-const styles = StyleSheet.create({ group: { marginBottom: 24 }, heading: { color: colors.text, fontSize: 17, fontWeight: '700', marginBottom: 8 }, count: { color: colors.muted, fontWeight: '400' }, row: { minHeight: 62, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.line, paddingVertical: 10 }, rowText: { flex: 1 }, name: { color: colors.text, fontSize: 15, fontWeight: '600' }, meta: { color: colors.muted, fontSize: 12, marginTop: 3 }, edit: { color: colors.accent, padding: 8 }, modal: { flex: 1, backgroundColor: colors.background, paddingTop: 50, paddingHorizontal: 16 }, modalHeader: { height: 52, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.line, marginBottom: 16 }, action: { color: colors.accent, fontWeight: '700', padding: 8 }, field: { marginBottom: 14 }, label: { color: colors.muted, fontSize: 12, marginBottom: 5, textTransform: 'capitalize' }, input: { minHeight: 44, paddingHorizontal: 12, color: colors.text, backgroundColor: colors.panel, borderRadius: 4 }, choices: { flexDirection: 'row', gap: 8, marginTop: 8, marginBottom: 18 }, choice: { borderWidth: 1, borderColor: colors.line, paddingVertical: 9, paddingHorizontal: 12, borderRadius: 4 }, choiceSelected: { borderColor: colors.accent, backgroundColor: colors.panelAlt }, choiceText: { color: colors.muted, textTransform: 'capitalize' }, choiceTextSelected: { color: colors.accent, fontWeight: '700' } });
+const styles = StyleSheet.create({ group: { marginBottom: 24 }, heading: { color: colors.text, fontSize: 17, fontWeight: '700', marginBottom: 8 }, count: { color: colors.muted, fontWeight: '400' }, row: { minHeight: 62, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.line, paddingVertical: 10 }, rowText: { flex: 1 }, name: { color: colors.text, fontSize: 15, fontWeight: '600' }, meta: { color: colors.muted, fontSize: 12, marginTop: 3 }, edit: { color: colors.accent, padding: 8 }, modal: { flex: 1, backgroundColor: colors.background, paddingTop: 50, paddingHorizontal: 16 }, modalHeader: { height: 52, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.line, marginBottom: 16 }, action: { color: colors.accent, fontWeight: '700', padding: 8 }, accessSave: { alignSelf: 'flex-start', borderWidth: 1, borderColor: colors.line, borderRadius: 4, marginBottom: 20 }, disabled: { opacity: 0.45 }, field: { marginBottom: 14 }, label: { color: colors.muted, fontSize: 12, marginBottom: 5, textTransform: 'capitalize' }, input: { minHeight: 44, paddingHorizontal: 12, color: colors.text, backgroundColor: colors.panel, borderRadius: 4 }, choices: { flexDirection: 'row', gap: 8, marginTop: 8, marginBottom: 18 }, choice: { borderWidth: 1, borderColor: colors.line, paddingVertical: 9, paddingHorizontal: 12, borderRadius: 4 }, choiceSelected: { borderColor: colors.accent, backgroundColor: colors.panelAlt }, choiceText: { color: colors.muted, textTransform: 'capitalize' }, choiceTextSelected: { color: colors.accent, fontWeight: '700' } });

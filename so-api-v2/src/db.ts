@@ -22,6 +22,22 @@ const UserSchema = new Schema<User>({
   status: { type: String, enum: ['inactive', 'active', 'suspended', 'pending', 'approved', 'rejected'], default: 'active' },
 }, { timestamps: false, versionKey: false });
 
+// Administrator roles are monotonic: Mongoose query and document updates
+// protect existing admins, even if a future profile form accidentally includes role.
+UserSchema.pre(['updateOne', 'updateMany', 'findOneAndUpdate', 'replaceOne', 'findOneAndReplace'], async function () {
+  const update = this.getUpdate() as Record<string, any> | null;
+  const nextRole = update?.role ?? update?.$set?.role;
+  if (nextRole !== 'member') return;
+  const existing = await this.model.findOne({ $and: [this.getQuery(), { role: 'admin' }] }).select({ role: 1 }).lean();
+  if (existing?.role === 'admin') throw new Error('Administrator roles cannot be removed');
+});
+UserSchema.pre('save', async function () {
+  if (this.isNew || !this.isModified('role') || this.role !== 'member') return;
+  const model = this.constructor as mongoose.Model<User>;
+  const existing = await model.findOne({ _id: this._id }).select({ role: 1 }).lean();
+  if (existing?.role === 'admin') throw new Error('Administrator roles cannot be removed');
+});
+
 const EventSchema = new Schema<Event>({
   id: { type: String, required: true, unique: true, index: true },
   title: { type: String, required: true },

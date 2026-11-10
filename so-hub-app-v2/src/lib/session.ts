@@ -150,7 +150,8 @@ export class HubSession {
     await this.authorized<{ success: boolean }>('/push-tokens', 'DELETE', { token });
   };
   managementUsers = async () => (await this.authorized<{ users: User[] }>('/management/users', 'GET')).result.users;
-  updateManagedUser = async (id: string, patch: Partial<User>) => (await this.authorized<{ user: User }>(`/management/users/${encodeURIComponent(id)}`, 'PATCH', patch)).result.user;
+  updateManagedUser = async (id: string, patch: Partial<Pick<User, 'email' | 'username' | 'displayName' | 'fullName' | 'description' | 'birthdate' | 'gender' | 'phone' | 'pfp'>>) => (await this.authorized<{ user: User }>(`/management/users/${encodeURIComponent(id)}`, 'PATCH', patch)).result.user;
+  updateManagedAccess = async (id: string, patch: { role: User['role']; status: User['status']; expectedRole: User['role']; expectedStatus: User['status'] }) => (await this.authorized<{ user: User }>(`/management/users/${encodeURIComponent(id)}/access`, 'PATCH', patch)).result.user;
   private async authorized<T>(path: string, method: string, body?: unknown) {
     const state = this.state;
     if (state.status !== 'authenticated') throw new ApiError('Sign in before continuing.', 401);

@@ -9,9 +9,6 @@ import { publicEvent, registerAdminRoutes } from './admin-routes.js';
 import { isActiveAccount, normalizeAccountStatus, type Attachment, type DemoStore, type Event, type Notification, type Post, type User } from './types.js';
 
 const hexId = () => randomBytes(4).toString('hex');
-// This account is the V2 project owner and must retain administrator access.
-// Override the stable V2 user id only when deliberately moving environments.
-const primaryAdminId = () => process.env.SO_V2_PRIMARY_ADMIN_ID || 'e88a0001';
 const clean = (value: unknown) => typeof value === 'string' ? value.trim() : '';
 const isIso = (value: unknown): value is string => typeof value === 'string'
   && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(value)
@@ -33,17 +30,10 @@ export function createApp(store: DemoStore = createDemoStore(), options: { requi
 
   async function findUserById(id: string): Promise<User | null> {
     if (isMongoActive()) {
-      const doc = await UserModel.findOne({ id }).lean() as unknown as User | null;
-      if (!doc) return null;
-      if (doc.id === primaryAdminId() && doc.role !== 'admin') {
-        await UserModel.updateOne({ id: doc.id, role: { $ne: 'admin' } }, { $set: { role: 'admin' } });
-        doc.role = 'admin';
-      }
-      return doc;
+      const doc = await UserModel.findOne({ id }).lean();
+      return (doc as unknown as User) || null;
     }
-    const user = store.users.find((u) => u.id === id) || null;
-    if (user?.id === primaryAdminId()) user.role = 'admin';
-    return user;
+    return store.users.find((u) => u.id === id) || null;
   }
 
   async function hiddenEventUserIds(viewer: User, events: Event[] = []): Promise<Set<string>> {
@@ -313,10 +303,8 @@ export function createApp(store: DemoStore = createDemoStore(), options: { requi
     const timestamp = new Date().toISOString();
     if (isMongoActive()) {
       await UserModel.updateOne({ id: user.id }, { lastActiveTime: timestamp });
-      user = await findUserById(user.id) || user;
     } else {
       user.lastActiveTime = timestamp;
-      user = await findUserById(user.id) || user;
     }
 
     const token = await createAuthToken(user);
@@ -625,17 +613,15 @@ export function createApp(store: DemoStore = createDemoStore(), options: { requi
   app.patch('/api/v2/management/users/:id', async (req, res) => {
     const administrator = await requireAdmin(req, res);
     if (!administrator) return;
-    const fields = ['email', 'username', 'displayName', 'fullName', 'description', 'birthdate', 'gender', 'phone', 'pfp', 'role', 'status'] as const;
+    if (Object.hasOwn(req.body || {}, 'role') || Object.hasOwn(req.body || {}, 'status')) {
+      return res.status(400).json({ error: 'Use the separate access settings action to change role or account status' });
+    }
+    const fields = ['email', 'username', 'displayName', 'fullName', 'description', 'birthdate', 'gender', 'phone', 'pfp'] as const;
     const patch: Partial<User> = {};
     for (const field of fields) {
       if (!Object.hasOwn(req.body || {}, field)) continue;
       let value = req.body[field];
-      if (field === 'status') {
-        if (!['active', 'inactive', 'suspended', 'approved', 'pending', 'rejected'].includes(value)) return res.status(400).json({ error: 'Invalid account status' });
-        value = normalizeAccountStatus(value);
-      } else if (field === 'role') {
-        if (value !== 'member' && value !== 'admin') return res.status(400).json({ error: 'Invalid role' });
-      } else if (field === 'email') {
+      if (field === 'email') {
         if (typeof value !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())) return res.status(400).json({ error: 'A valid email is required' });
         value = value.trim().toLowerCase();
       } else if (field === 'username') {
@@ -650,12 +636,6 @@ export function createApp(store: DemoStore = createDemoStore(), options: { requi
       (patch as Record<string, unknown>)[field] = typeof value === 'string' && !['pfp'].includes(field) ? value.trim() : value;
     }
     if (!Object.keys(patch).length) return res.status(400).json({ error: 'No user fields provided' });
-    if (req.params.id === primaryAdminId() && patch.role !== undefined && patch.role !== 'admin') {
-      return res.status(400).json({ error: 'The project owner account must remain an administrator' });
-    }
-    if (req.params.id === administrator.id && (patch.role !== undefined || patch.status !== undefined)) {
-      return res.status(400).json({ error: 'Administrators cannot change their own role or account status' });
-    }
     const duplicate = patch.email || patch.username ? (isMongoActive()
       ? await UserModel.findOne({ id: { $ne: req.params.id }, $or: [...(patch.email ? [{ email: patch.email }] : []), ...(patch.username ? [{ username: patch.username }] : [])] }).lean()
       : store.users.find((item) => item.id !== req.params.id && ((patch.email && item.email === patch.email) || (patch.username && item.username === patch.username)))) : null;
@@ -664,6 +644,35 @@ export function createApp(store: DemoStore = createDemoStore(), options: { requi
       ? await UserModel.findOneAndUpdate({ id: req.params.id }, { $set: patch }, { returnDocument: 'after', runValidators: true }).lean() as unknown as User | null
       : (() => { const existing = store.users.find((item) => item.id === req.params.id); return existing ? Object.assign(existing, patch) : null; })();
     if (!updated || !updated.id) return res.status(404).json({ error: 'User not found' });
+    return res.json({ user: sanitizeUser(updated) });
+  });
+
+  app.patch('/api/v2/management/users/:id/access', async (req, res) => {
+    const administrator = await requireAdmin(req, res);
+    if (!administrator) return;
+    const { role, status, expectedRole, expectedStatus } = req.body || {};
+    if (!['member', 'admin'].includes(role) || !['active', 'inactive', 'suspended', 'approved', 'pending', 'rejected'].includes(status)
+      || !['member', 'admin'].includes(expectedRole) || typeof expectedStatus !== 'string') {
+      return res.status(400).json({ error: 'Current and new role and status are required' });
+    }
+    const current = isMongoActive()
+      ? await UserModel.findOne({ id: req.params.id }).lean() as unknown as User | null
+      : store.users.find((item) => item.id === req.params.id) || null;
+    if (!current) return res.status(404).json({ error: 'User not found' });
+    if (current.role !== expectedRole || normalizeAccountStatus(current.status) !== normalizeAccountStatus(expectedStatus)) {
+      return res.status(409).json({ error: 'Access settings changed. Refresh the user and try again.' });
+    }
+    if (current.role === 'admin' && role !== 'admin') {
+      return res.status(409).json({ error: 'Administrator roles cannot be removed. Suspend the account to restrict access.' });
+    }
+    if (req.params.id === administrator.id && (role !== current.role || normalizeAccountStatus(status) !== normalizeAccountStatus(current.status))) {
+      return res.status(400).json({ error: 'Administrators cannot change their own access settings' });
+    }
+    const patch = { role, status: normalizeAccountStatus(status) };
+    const updated = isMongoActive()
+      ? await UserModel.findOneAndUpdate({ id: req.params.id, role: current.role, status: current.status }, { $set: patch }, { returnDocument: 'after', runValidators: true }).lean() as unknown as User | null
+      : (() => { Object.assign(current, patch); return current; })();
+    if (!updated) return res.status(409).json({ error: 'Access settings changed. Refresh the user and try again.' });
     return res.json({ user: sanitizeUser(updated) });
   });
 

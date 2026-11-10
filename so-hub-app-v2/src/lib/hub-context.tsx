@@ -8,6 +8,9 @@ import { AuthModal } from '../components/auth-modal';
 import { colors } from '../components/theme';
 import { NotificationSetup } from '../components/notification-setup';
 
+type ManagedUserDetails = Partial<Pick<Bootstrap['currentUser'], 'email' | 'username' | 'displayName' | 'fullName' | 'description' | 'birthdate' | 'gender' | 'phone' | 'pfp'>>;
+type ManagedUserAccess = { role: Bootstrap['currentUser']['role']; status: Bootstrap['currentUser']['status']; expectedRole: Bootstrap['currentUser']['role']; expectedStatus: Bootstrap['currentUser']['status'] };
+
 type HubContextValue = Bootstrap & {
   mode: 'api'; token: string; isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<void>;
@@ -37,7 +40,8 @@ type HubContextValue = Bootstrap & {
   deleteTransaction: (id: string) => Promise<void>;
   createInvoice: (params: { eventId: string; type: string; customLineItems?: { description: string; amount: number }[]; customTotal?: number }) => Promise<Invoice>;
   managementUsers: () => Promise<Bootstrap['currentUser'][]>;
-  updateManagedUser: (id: string, patch: Partial<Bootstrap['currentUser']>) => Promise<Bootstrap['currentUser']>;
+  updateManagedUser: (id: string, patch: ManagedUserDetails) => Promise<Bootstrap['currentUser']>;
+  updateManagedAccess: (id: string, patch: ManagedUserAccess) => Promise<Bootstrap['currentUser']>;
 };
 const HubContext = createContext<HubContextValue | null>(null);
 
@@ -60,6 +64,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
       createTransaction: session.createTransaction, updateTransaction: session.updateTransaction,
       deleteTransaction: session.deleteTransaction, createInvoice: session.createInvoice,
       managementUsers: session.managementUsers, updateManagedUser: session.updateManagedUser,
+      updateManagedAccess: session.updateManagedAccess,
     }}>{children}<NotificationSetup currentUserId={state.data.currentUser.id} registerPushToken={session.registerPushToken} removePushToken={session.removePushToken} markNotificationRead={session.markNotificationRead} /></HubContext.Provider>;
   }
   if (state.status === 'restricted') {

@@ -27,7 +27,7 @@ Routing only. Consult at most five linked sources for a task; verify repository 
 - **Database connection failure handling** → [API behavior](memory/projects/so-api-v2/connection-failures.md) and [native recovery](memory/projects/so-hub-app-v2/connection-recovery.md); trigger words: Can't reach server, MongoDB unavailable, connection failure, retry session, preserve login.
 - **Legacy approval grouping** → [Management](memory/projects/so-hub-app-v2/account-lifecycle-management.md); trigger words: legacy accounts, waiting for approval, collapsed group.
 
-- **API, auth, schemas, migration, development relay, account lifecycle** → [`so-api-v2`](memory/projects/so-api-v2/README.md); trigger words: Express, Mongo, JWT, schema, V1, Show, invoice, transaction, import, relay, invoice URL, push tokens, profile update, on-demand profile, post editing, username registration, mentions, API routes, architecture summary, inactive, suspended, approval, management users, protected primary admin.
+- **API, auth, schemas, migration, development relay, account lifecycle** → [`so-api-v2`](memory/projects/so-api-v2/README.md); trigger words: Express, Mongo, JWT, schema, V1, Show, invoice, transaction, import, relay, invoice URL, push tokens, profile update, on-demand profile, post editing, username registration, mentions, API routes, architecture summary, inactive, suspended, approval, management users, admin role preservation.
 - **Shared Hub product behavior** → [`so-hub-v2`](memory/projects/so-hub-v2/README.md); trigger words: posts, events, RSVP, notifications, mentions, calendar, palette.
 - **Native app behavior and UX** → [`so-hub-app-v2`](memory/projects/so-hub-app-v2/README.md); trigger words: Expo, React Native, login flash, attendee profile, N/A RSVP, optimistic RSVP, show selector, Shows, event details, admin controls, profile save, discard edits, profile image crop, notification empty state, owl, calendar date jump, invoice link, financial disclosure, YouTube embeds, attachments, design, inactive account, suspended account, Management tab, approval.
 - **Astro website** → [`so-hub-site-v2`](memory/projects/so-hub-site-v2/README.md); trigger words: Astro, React islands, website mirror, media.
@@ -43,6 +43,7 @@ Routing only. Consult at most five linked sources for a task; verify repository 
 - **Native-first design; website back-port later** → [`native-first.md`](memory/decisions/native-first.md); trigger words: native, website, back-port, design.
 - **Initial one-time V1 data copy** → [`initial-v1-copy.md`](memory/decisions/initial-v1-copy.md); trigger words: import, migration, prod, v2 database.
 - **Account lifecycle states** → [`account-lifecycle.md`](memory/decisions/account-lifecycle.md); trigger words: inactive, active, suspended, registration approval, team membership.
+- **Administrator role persistence** → [Admin role policy](memory/decisions/admin-role-persistence.md); trigger words: admins stay admins, role demotion, profile save role, stale access form, administrator downgrade.
 
 ## Active context and logs
 
