@@ -1,7 +1,7 @@
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import type { ColorValue } from 'react-native';
 
-type IconName = 'back' | 'next' | 'previous' | 'up' | 'down' | 'plus' | 'check' | 'close' | 'edit' | 'home' | 'notifications' | 'calendar';
+type IconName = 'back' | 'next' | 'previous' | 'up' | 'down' | 'plus' | 'check' | 'close' | 'edit' | 'play' | 'home' | 'notifications' | 'calendar';
 
 const paths: Record<Exclude<IconName, 'home' | 'notifications' | 'calendar'>, string> = {
   back: 'M19 12H5m0 0 7-7m-7 7 7 7',
@@ -13,6 +13,7 @@ const paths: Record<Exclude<IconName, 'home' | 'notifications' | 'calendar'>, st
   check: 'm5 12 4 4L19 6',
   close: 'm6 6 12 12M18 6 6 18',
   edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z',
+  play: 'M8 5v14l11-7Z',
 };
 
 export function VectorIcon({ name, color, size = 20 }: { name: IconName; color: ColorValue; size?: number }) {
@@ -20,6 +21,6 @@ export function VectorIcon({ name, color, size = 20 }: { name: IconName; color: 
     {name === 'home' ? <Path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" /> : null}
     {name === 'notifications' ? <Path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" /> : null}
     {name === 'calendar' ? <><Rect x={3} y={5} width={18} height={16} rx={2} stroke={color} strokeWidth={1.8} /><Path d="M16 3v4M8 3v4M3 10h18" stroke={color} strokeWidth={1.8} strokeLinecap="round" /><Circle cx={8} cy={14} r={1} fill={color} /><Circle cx={12} cy={14} r={1} fill={color} /><Circle cx={16} cy={14} r={1} fill={color} /></> : null}
-    {name !== 'home' && name !== 'notifications' && name !== 'calendar' ? <Path d={paths[name]} stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /> : null}
+    {name !== 'home' && name !== 'notifications' && name !== 'calendar' ? <Path d={paths[name]} fill={name === 'play' ? color : 'none'} stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /> : null}
   </Svg>;
 }

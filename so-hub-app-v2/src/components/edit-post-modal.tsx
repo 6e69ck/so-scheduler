@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { Post, PostAttachment } from '../lib/data';
+import type { Post, PostAttachment, RosterMember } from '../lib/data';
 import { colors } from './theme';
 import { VectorIcon } from './vector-icon';
+import { MentionTextInput } from './mention-text-input';
 
-export function EditPostModal({ post, visible, onClose, onSave }: { post: Post; visible: boolean; onClose: () => void; onSave: (patch: Pick<Post, 'title' | 'description' | 'body'> & { attachments: PostAttachment[] }) => Promise<void> }) {
+export function EditPostModal({ post, visible, onClose, onSave, users }: { post: Post; visible: boolean; onClose: () => void; onSave: (patch: Pick<Post, 'title' | 'description' | 'body'> & { attachments: PostAttachment[] }) => Promise<void>; users: RosterMember[] }) {
   const [title, setTitle] = useState(post.title);
   const [description, setDescription] = useState(post.description);
   const [body, setBody] = useState(post.body);
@@ -26,8 +27,8 @@ export function EditPostModal({ post, visible, onClose, onSave }: { post: Post; 
       <View style={styles.header}><Text style={styles.headerTitle}>Edit post</Text><Pressable accessibilityRole="button" accessibilityLabel="Close editor" onPress={onClose} style={styles.close}><VectorIcon name="close" color={colors.text} /></Pressable></View>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Field label="Title" value={title} onChangeText={setTitle} placeholder="Post title" />
-        <Field label="Short description" value={description} onChangeText={setDescription} placeholder="Optional summary" />
-        <Field label="Body (Markdown supported)" value={body} onChangeText={setBody} placeholder="Write the post" multiline />
+        <Text style={styles.label}>Short description</Text><MentionTextInput style={styles.input} value={description} onChangeText={setDescription} placeholder="Optional summary" users={users} />
+        <Text style={styles.label}>Body (Markdown supported)</Text><MentionTextInput style={[styles.input, styles.multiline]} value={body} onChangeText={setBody} placeholder="Write the post" users={users} multiline />
         <Text style={styles.label}>Attachments</Text>
         {attachments.map((item, index) => <View key={`${index}-${item.type}`} style={styles.attachmentRow}>
           <View style={styles.attachmentType}>{(['link', 'image', 'video'] as const).map((type) => <Pressable key={type} accessibilityRole="button" accessibilityLabel={`Set attachment ${index + 1} type to ${type}`} onPress={() => setAttachments((all) => all.map((attachment, current) => current === index ? { ...attachment, type } : attachment))} style={[styles.typeChoice, item.type === type && styles.typeSelected]}><Text style={[styles.typeText, item.type === type && styles.typeSelectedText]}>{type}</Text></Pressable>)}</View>

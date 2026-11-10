@@ -8,8 +8,8 @@ export type SessionState =
   | { status: 'signedOut'; message?: string }
   | { status: 'error'; message: string }
   | { status: 'authenticated'; token: string; data: Bootstrap };
-export type Registration = { email: string; password: string; fullName: string; gender: string; birthdate: string };
-export type NewPost = { type: 'info' | 'event'; title: string; description?: string; body: string; eventId?: string; event?: { startsAt: string; endsAt: string; location: string; capacity?: number | null } };
+export type Registration = { email: string; password: string; username: string; fullName: string; gender: string; birthdate: string };
+export type NewPost = { type: 'info' | 'event'; title: string; description?: string; body: string; attachments?: PostAttachment[]; eventId?: string; event?: { startsAt: string; endsAt: string; location: string; capacity?: number | null } };
 type Storage = { getItem(key: string): Promise<string | null>; setItem(key: string, value: string): Promise<void>; removeItem(key: string): Promise<void> };
 
 export class HubSession {

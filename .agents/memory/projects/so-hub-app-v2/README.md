@@ -16,3 +16,5 @@
 - [Material Date Time Pickers](material-date-time-pickers.md)
 - [Edit Posts](edit-posts.md)
 - [Home post previews](home-post-previews.md)
+- [Registration usernames and mention picker](registration-usernames-and-mentions.md)
+- [Post composer and video embeds](post-composer-and-video-embeds.md)

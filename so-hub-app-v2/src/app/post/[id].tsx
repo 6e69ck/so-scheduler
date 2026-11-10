@@ -7,6 +7,7 @@ import type { Post } from '../../lib/data';
 import { VectorIcon } from '../../components/vector-icon';
 import { Markdown } from '../../components/markdown';
 import { EditPostModal } from '../../components/edit-post-modal';
+import { PostAttachmentPreview } from '../../components/post-attachment-preview';
 
 export default function PostDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -57,17 +58,13 @@ export default function PostDetailsScreen() {
       {event.location ? <Text style={styles.eventMeta}>{event.location}</Text> : null}
       <View style={styles.openRow}><Text style={styles.openEvent}>Open event</Text><VectorIcon name="next" color={colors.accent} size={16} /></View>
     </Pressable> : null}
-    {post.attachments.length ? <View style={styles.attachments}><Text style={styles.sectionTitle}>Attachments</Text>{post.attachments.map((attachment, index) => attachment.type === 'image' ? <Pressable key={`${attachment.url}-${index}`} accessibilityRole="button" accessibilityLabel={`Open image ${attachment.title || index + 1}`} onPress={() => setImageUri(attachment.url)} style={styles.attachment}>
-      <Image source={{ uri: attachment.url }} style={styles.imagePreview} resizeMode="cover" /><Text numberOfLines={2} style={styles.attachmentTitle}>{attachment.title || 'Image'}</Text>
-    </Pressable> : <Pressable key={`${attachment.url}-${index}`} accessibilityRole="link" disabled={opening} onPress={() => { void openAttachment(attachment.url); }} style={styles.attachment}>
-      <Text style={styles.attachmentType}>{attachment.type === 'video' ? 'VIDEO' : 'LINK'}</Text><Text numberOfLines={2} style={styles.attachmentTitle}>{attachment.title || attachment.url}</Text><View style={styles.openRow}><Text style={styles.openEvent}>{attachment.type === 'video' ? 'Play video' : 'Open link'}</Text><VectorIcon name="next" color={colors.accent} size={16} /></View>
-    </Pressable>)}</View> : null}
+    {post.attachments.length ? <View style={styles.attachments}><Text style={styles.sectionTitle}>Attachments</Text>{post.attachments.map((attachment, index) => <View key={`${attachment.url}-${index}`} style={styles.attachment}><PostAttachmentPreview attachment={attachment} onImagePress={setImageUri} onLinkPress={(url) => { if (!opening) void openAttachment(url); }} /></View>)}</View> : null}
     <Modal visible={!!imageUri} animationType="fade" presentationStyle="fullScreen" onRequestClose={() => setImageUri(null)}>
       <View style={styles.imageViewer}><Pressable accessibilityRole="button" accessibilityLabel="Close image" onPress={() => setImageUri(null)} style={styles.imageClose}><VectorIcon name="close" color={colors.text} /></Pressable>{imageUri ? <Image source={{ uri: imageUri }} style={{ width, height }} resizeMode="contain" /> : null}</View>
     </Modal>
     <View style={styles.author}><View style={styles.avatar}><Text style={styles.avatarText}>{author?.displayName.slice(0, 1).toUpperCase() || 'S'}</Text></View><Text style={styles.authorText}>Posted by {author?.displayName || 'Soaring Eagles'}</Text></View>
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-  </ScrollView>{currentUser.role === 'admin' ? <Pressable accessibilityRole="button" accessibilityLabel="Edit post" onPress={() => setEditVisible(true)} style={styles.editFab}><VectorIcon name="edit" color={colors.accentInk} size={21} /></Pressable> : null}<EditPostModal post={post} visible={editVisible} onClose={() => setEditVisible(false)} onSave={async (patch) => { const updated = await updatePost(post.id, patch); setPost(updated); }} /></View>;
+  </ScrollView>{currentUser.role === 'admin' ? <Pressable accessibilityRole="button" accessibilityLabel="Edit post" onPress={() => setEditVisible(true)} style={styles.editFab}><VectorIcon name="edit" color={colors.accentInk} size={21} /></Pressable> : null}<EditPostModal post={post} visible={editVisible} onClose={() => setEditVisible(false)} users={users} onSave={async (patch) => { const updated = await updatePost(post.id, patch); setPost(updated); }} /></View>;
 }
 
 const styles = StyleSheet.create({

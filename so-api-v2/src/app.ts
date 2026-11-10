@@ -20,7 +20,7 @@ function sanitizeUser(user: User): Omit<User, 'passwordHash'> {
 function directoryUser(target: User, viewer: User) {
   return viewer.role === 'admin'
     ? sanitizeUser(target)
-    : { id: target.id, displayName: target.displayName, pfp: target.pfp };
+    : { id: target.id, username: target.username, displayName: target.displayName, pfp: target.pfp };
 }
 
 export function createApp(store: DemoStore = createDemoStore()) {
@@ -82,7 +82,7 @@ export function createApp(store: DemoStore = createDemoStore()) {
 
   async function mentions(body: string) {
     const mentionEveryone = /(^|\s)@everyone\b/i.test(body);
-    const usernames = [...body.matchAll(/(?:^|\s)@([a-zA-Z0-9_]+)/g)].map((match) => match[1]?.toLowerCase());
+    const usernames = [...body.matchAll(/(?:^|[^a-zA-Z0-9_])@([a-zA-Z0-9_]+)/g)].map((match) => match[1]?.toLowerCase());
     let users: User[] = [];
     if (isMongoActive()) {
       users = (await UserModel.find({}).lean()) as unknown as User[];
@@ -192,6 +192,9 @@ export function createApp(store: DemoStore = createDemoStore()) {
     }
     if (!birthdate) {
       return res.status(400).json({ error: 'Date of birth is required' });
+    }
+    if (username && !/^[a-z0-9_]{3,24}$/.test(username)) {
+      return res.status(400).json({ error: 'Username must be 3–24 characters using letters, numbers, or underscores' });
     }
 
     if (!username) {
@@ -578,7 +581,7 @@ export function createApp(store: DemoStore = createDemoStore()) {
     const body = clean(req.body?.body);
     if ((type !== 'info' && type !== 'event') || !title || !body) return res.status(400).json({ error: 'type, title and body are required' });
     const attachments: Attachment[] = Array.isArray(req.body?.attachments) ? req.body.attachments : [];
-    if (attachments.some((attachment) => !['link', 'image', 'video'].includes(attachment?.type) || typeof attachment.url !== 'string' || !/^https?:\/\//.test(attachment.url))) {
+    if (attachments.length > 20 || attachments.some((attachment) => !['link', 'image', 'video'].includes(attachment?.type) || typeof attachment.url !== 'string' || !/^https?:\/\//i.test(attachment.url))) {
       return res.status(400).json({ error: 'Invalid attachment' });
     }
 

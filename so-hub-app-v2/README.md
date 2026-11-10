@@ -27,6 +27,8 @@ In-app notifications are loaded from the API and can be refreshed by pulling dow
 
 Set `EXPO_PUBLIC_ADMIN_URL` to the so-scheduling admin terminal origin to open invoices in its existing `/{locale}/inv/{hash}` page. The V1 invoice lookup checks the V2 `invoices` collection and can fall back to the V2 API. If V2 uses a separate Mongo connection, set `SO_API_V2_URL` on so-scheduling to the API origin (without `/api/v2`).
 
+Registration requires a unique username. In post text, type `@` to choose a user by display name or username; the saved mention uses their username. The post composer’s attachment dialog accepts link, image, and video URLs. YouTube URLs embed in feed and post details, and direct video URLs play inline.
+
 ## Session and data behavior
 
 Protected routes are not mounted until a saved Bearer token or a new sign-in has been validated by `/api/v2/bootstrap`. No saved token means a sign-in form without a content fetch. Invalid/expired tokens clear the saved session. API failures show an error and Retry, never bundled member data. Login, registration, RSVP, and publishing always use the API; no local demo login or successful offline writes exist. Old mock tokens are discarded.

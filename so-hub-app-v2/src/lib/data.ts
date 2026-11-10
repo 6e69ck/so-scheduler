@@ -11,7 +11,7 @@ export type Event = {
   location: string; capacity: number | null; goingUserIds: string[]; noUserIds: string[];
   sourceShowId?: string; status: string;
 };
-export type RosterMember = { id: string; displayName: string; pfp: string | null };
+export type RosterMember = { id: string; username: string; displayName: string; pfp: string | null };
 export type Show = {
   _id: string; show: string; clientName: string; companyName: string; date: string;
   startTime: string; endTime: string; location: string; billingAddress: string;

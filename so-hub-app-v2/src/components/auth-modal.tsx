@@ -18,6 +18,7 @@ interface AuthModalProps {
   onRegister: (params: {
     email: string;
     password: string;
+    username: string;
     fullName: string;
     gender: string;
     birthdate: string;
@@ -58,6 +59,7 @@ export function AuthModal({ visible, onLogin, onRegister, notice }: AuthModalPro
 
   // Register form state
   const [fullName, setFullName] = useState('');
+  const [username, setUsername] = useState('');
   const [registerEmail, setRegisterEmail] = useState('');
   const [registerPassword, setRegisterPassword] = useState('');
   const [gender, setGender] = useState('Female');
@@ -87,6 +89,11 @@ export function AuthModal({ visible, onLogin, onRegister, notice }: AuthModalPro
       setError('Please enter your full name.');
       return;
     }
+    const normalizedUsername = username.trim().toLowerCase();
+    if (!/^[a-z0-9_]{3,24}$/.test(normalizedUsername)) {
+      setError('Username must be 3–24 characters using letters, numbers, or underscores.');
+      return;
+    }
     if (!registerEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(registerEmail.trim())) {
       setError('Please enter a valid email address.');
       return;
@@ -105,6 +112,7 @@ export function AuthModal({ visible, onLogin, onRegister, notice }: AuthModalPro
       await onRegister({
         email: registerEmail.trim(),
         password: registerPassword,
+        username: normalizedUsername,
         fullName: fullName.trim(),
         gender,
         birthdate: birthdate.trim(),
@@ -211,6 +219,20 @@ export function AuthModal({ visible, onLogin, onRegister, notice }: AuthModalPro
                 onChangeText={setFullName}
                 autoCapitalize="words"
               />
+
+              <Text style={styles.label}>Username *</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="e.g. nickly88"
+                placeholderTextColor={colors.muted}
+                value={username}
+                onChangeText={(value) => setUsername(value.replace(/[^a-zA-Z0-9_]/g, '').toLowerCase())}
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="username-new"
+                maxLength={24}
+              />
+              <Text style={styles.fieldHint}>3–24 letters, numbers, or underscores. Others can mention you as @{username || 'username'}.</Text>
 
               <Text style={styles.label}>Email Address *</Text>
               <TextInput
@@ -382,6 +404,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
     marginTop: 10,
   },
+  fieldHint: { color: colors.muted, fontSize: 11, marginTop: 5, lineHeight: 16 },
   input: {
     backgroundColor: colors.panelAlt,
     borderColor: colors.line,

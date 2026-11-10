@@ -10,7 +10,7 @@ import { ActiveShowCard } from '../../components/active-show-card';
 import { VectorIcon } from '../../components/vector-icon';
 
 export default function HomeScreen() {
-  const { posts, currentUser, createPost, refresh, getActiveShow } = useHub();
+  const { posts, users, currentUser, createPost, refresh, getActiveShow } = useHub();
   const [modalVisible, setModalVisible] = useState(false);
   const [activeShow, setActiveShow] = useState<ActiveShow | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -55,6 +55,7 @@ export default function HomeScreen() {
       <CreatePostModal
         visible={modalVisible}
         onClose={() => setModalVisible(false)}
+        users={users}
         onSubmit={createPost}
       />
     </View>

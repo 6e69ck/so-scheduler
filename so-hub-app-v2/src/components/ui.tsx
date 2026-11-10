@@ -5,8 +5,8 @@ import { Event, Post } from '../lib/data';
 import { colors } from './theme';
 import { VectorIcon } from './vector-icon';
 import { router, type Href } from 'expo-router';
-import { markdownPreview } from './markdown';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { PostAttachmentPreview } from './post-attachment-preview';
 
 export function Screen({ children, refreshing = false, onRefresh }: { children: React.ReactNode; refreshing?: boolean; onRefresh?: () => void }) {
   return <ScrollView style={styles.screen} contentInsetAdjustmentBehavior="never" contentContainerStyle={styles.screenContent} showsVerticalScrollIndicator={false} refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} colors={[colors.accent]} /> : undefined}>{children}</ScrollView>;
@@ -48,20 +48,30 @@ export function PostCard({ post }: { post: Post }) {
   const event = events.find((item) => item.id === post.eventId);
   const editedAt = post.editedAt ? new Date(post.editedAt).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' }) : null;
   const shortDescription = post.description.trim();
-  return <Pressable accessibilityRole="button" accessibilityLabel={`View details for ${post.title}`} onPress={() => router.push(`/post/${post.id}` as Href)} style={styles.postCard}>
-    <View style={styles.postTop}><Text style={styles.typeText}>{post.type === 'event' ? 'Event' : 'Info'}</Text><Text style={styles.postDate}>{new Date(post.createdAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}</Text></View>
-    <Text style={styles.postTitle}>{post.title}</Text>
-    {shortDescription ? <Text style={styles.postDescription}>{shortDescription}</Text> : <View style={styles.postPreview}>
-      <Text style={styles.postBody}>{markdownPreview(post.body)}</Text>
-      <Svg pointerEvents="none" style={styles.postPreviewFade}>
-        <Defs><LinearGradient id={`post-fade-${post.id}`} x1="0%" y1="0%" x2="0%" y2="100%"><Stop offset="0%" stopColor={colors.panel} stopOpacity="0" /><Stop offset="100%" stopColor={colors.panel} stopOpacity="1" /></LinearGradient></Defs>
-        <Rect width="100%" height="100%" fill={`url(#post-fade-${post.id})`} />
-      </Svg>
-    </View>}
-    {event ? <View style={styles.postEvent}><Text style={styles.postEventText}>Event · {new Date(event.startsAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })} · {event.location}</Text></View> : null}
-    <View style={styles.postFooter}><View style={styles.smallAvatar}><Text style={styles.smallAvatarText}>{author?.displayName.slice(0, 1) ?? 'S'}</Text></View><Text style={styles.postAuthor}>Posted by {author?.displayName ?? 'Soaring Eagles'}</Text></View>
-    {editedAt ? <Text style={styles.postEdited}>Edited at {editedAt}{post.editedBy !== post.authorId ? ` by @${post.editedByUsername || 'admin'}` : ''}</Text> : null}
-  </Pressable>;
+  return <View style={styles.postCard}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`View details for ${post.title}`} onPress={() => router.push(`/post/${post.id}` as Href)}>
+      <View style={styles.postTop}><Text style={styles.typeText}>{post.type === 'event' ? 'Event' : 'Info'}</Text><Text style={styles.postDate}>{new Date(post.createdAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}</Text></View>
+      <Text style={styles.postTitle}>{post.title}</Text>
+      {shortDescription ? <Text style={styles.postDescription}>{shortDescription}</Text> : <View style={styles.postPreview}>
+        <PostBodyPreview value={post.body} />
+        <Svg pointerEvents="none" style={styles.postPreviewFade}>
+          <Defs><LinearGradient id={`post-fade-${post.id}`} x1="0%" y1="0%" x2="0%" y2="100%"><Stop offset="0%" stopColor={colors.panel} stopOpacity="0" /><Stop offset="100%" stopColor={colors.panel} stopOpacity="1" /></LinearGradient></Defs>
+          <Rect width="100%" height="100%" fill={`url(#post-fade-${post.id})`} />
+        </Svg>
+      </View>}
+      {event ? <View style={styles.postEvent}><Text style={styles.postEventText}>Event · {new Date(event.startsAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })} · {event.location}</Text></View> : null}
+      <View style={styles.postFooter}><View style={styles.smallAvatar}><Text style={styles.smallAvatarText}>{author?.displayName.slice(0, 1) ?? 'S'}</Text></View><Text style={styles.postAuthor}>Posted by {author?.displayName ?? 'Soaring Eagles'}</Text></View>
+      {editedAt ? <Text style={styles.postEdited}>Edited at {editedAt}{post.editedBy !== post.authorId ? ` by @${post.editedByUsername || 'admin'}` : ''}</Text> : null}
+    </Pressable>
+    {post.attachments.length ? <View style={styles.postAttachments}>{post.attachments.map((attachment, index) => <PostAttachmentPreview key={`${attachment.url}-${index}`} attachment={attachment} compact onImagePress={() => router.push(`/post/${post.id}` as Href)} />)}</View> : null}
+  </View>;
+}
+
+function PostBodyPreview({ value }: { value: string }) {
+  return <Text style={styles.postBody}>{value.split(/\r?\n/).map((line, index) => {
+    const heading = /^(#{1,6})\s+(.+)$/.exec(line);
+    return <Text key={index}>{index ? '\n' : ''}{heading ? <Text style={styles.postBodyHeading}>{heading[2]}</Text> : line}</Text>;
+  })}</Text>;
 }
 
 export const styles = StyleSheet.create({
@@ -93,6 +103,8 @@ export const styles = StyleSheet.create({
   postPreview: { height: 60, overflow: 'hidden', position: 'relative', marginTop: 8 },
   postPreviewFade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 22, width: '100%' },
   postBody: { color: colors.muted, fontSize: 14, lineHeight: 20 },
+  postBodyHeading: { color: colors.text, fontWeight: '700' },
+  postAttachments: { marginTop: 8, gap: 5 },
   postEvent: { borderLeftWidth: 2, borderLeftColor: colors.accent, paddingLeft: 8, marginTop: 10 },
   postEventText: { color: colors.text, fontSize: 13 },
   postFooter: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
