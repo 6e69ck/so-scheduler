@@ -54,7 +54,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
       deleteEvent: session.deleteEvent, updateShow: session.updateShow,
       createTransaction: session.createTransaction, updateTransaction: session.updateTransaction,
       deleteTransaction: session.deleteTransaction, createInvoice: session.createInvoice,
-    }}>{children}<NotificationSetup /></HubContext.Provider>;
+    }}>{children}<NotificationSetup currentUserId={state.data.currentUser.id} registerPushToken={session.registerPushToken} removePushToken={session.removePushToken} markNotificationRead={session.markNotificationRead} /></HubContext.Provider>;
   }
   if (state.status === 'signedOut') return <View style={styles.screen}><AuthModal visible onLogin={session.login} onRegister={session.register} notice={state.message} /></View>;
   if (state.status === 'loading') return <View style={styles.screen}><ActivityIndicator color={colors.accent} /><Text style={styles.text}>Checking your session…</Text></View>;

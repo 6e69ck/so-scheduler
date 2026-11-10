@@ -2,9 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
-import Constants from 'expo-constants';
+import Constants, { AppOwnership } from 'expo-constants';
 import { router, type Href } from 'expo-router';
-import { useHub } from '../lib/hub-context';
 import { safeStorage } from '../lib/storage';
 import { colors } from './theme';
 import '../lib/notifications';
@@ -12,9 +11,13 @@ import '../lib/notifications';
 const week = 7 * 24 * 60 * 60 * 1000;
 type Preference = { enabled?: boolean; nextPromptAt?: number; token?: string };
 
-export function NotificationSetup() {
-  const { currentUser, registerPushToken, removePushToken, markNotificationRead } = useHub();
-  const key = `notification-setup-${currentUser.id}`;
+export function NotificationSetup({ currentUserId, registerPushToken, removePushToken, markNotificationRead }: {
+  currentUserId: string;
+  registerPushToken: (token: string, platform: 'ios' | 'android') => Promise<void>;
+  removePushToken: (token: string) => Promise<void>;
+  markNotificationRead: (id: string) => Promise<unknown>;
+}) {
+  const key = `notification-setup-${currentUserId}`;
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -27,6 +30,9 @@ export function NotificationSetup() {
   const savePreference = useCallback(async (value: Preference) => { await safeStorage.setItem(key, JSON.stringify(value)); }, [key]);
 
   const register = useCallback(async (askPermission: boolean) => {
+    if (Platform.OS === 'android' && Constants.appOwnership === AppOwnership.Expo) {
+      throw new Error('Android remote notifications are not supported in Expo Go. Create and install a development build to enable device alerts. In-app notifications still work here.');
+    }
     if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('default', { name: 'Hub alerts', importance: AndroidImportance.HIGH, vibrationPattern: [0, 250, 150, 250] });
     let permission = await Notifications.getPermissionsAsync();
     if (permission.status !== 'granted' && askPermission) permission = await Notifications.requestPermissionsAsync();
@@ -91,7 +97,7 @@ export function NotificationSetup() {
     <View style={styles.backdrop}><View style={styles.dialog}>
       <Text style={styles.title}>Turn on Hub alerts</Text>
       <Text style={styles.body}>Get alerts for mentions and new posts. If you choose Not now, we’ll ask again next week.</Text>
-      <Text style={styles.note}>In-app notifications are available now. Android remote alerts require a development build and Expo push credentials.</Text>
+      <Text style={styles.note}>In-app notifications work now. Android remote alerts require a development build and Expo push credentials.</Text>
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
       <Pressable accessibilityRole="button" disabled={busy} onPress={() => { void enable(); }} style={styles.primary}><Text style={styles.primaryText}>{busy ? 'Setting up…' : 'Enable notifications'}</Text></Pressable>
       <View style={styles.actions}><Pressable accessibilityRole="button" onPress={() => { void later(); }} style={styles.secondary}><Text style={styles.secondaryText}>Not now</Text></Pressable>{!error && <Pressable accessibilityRole="button" onPress={() => { void disable(); }} style={styles.secondary}><Text style={styles.secondaryText}>Turn off</Text></Pressable>}</View>

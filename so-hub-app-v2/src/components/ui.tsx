@@ -6,6 +6,7 @@ import { colors } from './theme';
 import { VectorIcon } from './vector-icon';
 import { router, type Href } from 'expo-router';
 import { markdownPreview } from './markdown';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 export function Screen({ children, refreshing = false, onRefresh }: { children: React.ReactNode; refreshing?: boolean; onRefresh?: () => void }) {
   return <ScrollView style={styles.screen} contentInsetAdjustmentBehavior="never" contentContainerStyle={styles.screenContent} showsVerticalScrollIndicator={false} refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} colors={[colors.accent]} /> : undefined}>{children}</ScrollView>;
@@ -46,11 +47,17 @@ export function PostCard({ post }: { post: Post }) {
   const author = users.find((user) => user.id === post.authorId);
   const event = events.find((item) => item.id === post.eventId);
   const editedAt = post.editedAt ? new Date(post.editedAt).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' }) : null;
+  const shortDescription = post.description.trim();
   return <Pressable accessibilityRole="button" accessibilityLabel={`View details for ${post.title}`} onPress={() => router.push(`/post/${post.id}` as Href)} style={styles.postCard}>
     <View style={styles.postTop}><Text style={styles.typeText}>{post.type === 'event' ? 'Event' : 'Info'}</Text><Text style={styles.postDate}>{new Date(post.createdAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}</Text></View>
     <Text style={styles.postTitle}>{post.title}</Text>
-    {post.description ? <Text style={styles.postDescription}>{post.description}</Text> : null}
-    <Text numberOfLines={5} style={styles.postBody}>{markdownPreview(post.body)}</Text>
+    {shortDescription ? <Text style={styles.postDescription}>{shortDescription}</Text> : <View style={styles.postPreview}>
+      <Text style={styles.postBody}>{markdownPreview(post.body)}</Text>
+      <Svg pointerEvents="none" style={styles.postPreviewFade}>
+        <Defs><LinearGradient id={`post-fade-${post.id}`} x1="0%" y1="0%" x2="0%" y2="100%"><Stop offset="0%" stopColor={colors.panel} stopOpacity="0" /><Stop offset="100%" stopColor={colors.panel} stopOpacity="1" /></LinearGradient></Defs>
+        <Rect width="100%" height="100%" fill={`url(#post-fade-${post.id})`} />
+      </Svg>
+    </View>}
     {event ? <View style={styles.postEvent}><Text style={styles.postEventText}>Event · {new Date(event.startsAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })} · {event.location}</Text></View> : null}
     <View style={styles.postFooter}><View style={styles.smallAvatar}><Text style={styles.smallAvatarText}>{author?.displayName.slice(0, 1) ?? 'S'}</Text></View><Text style={styles.postAuthor}>Posted by {author?.displayName ?? 'Soaring Eagles'}</Text></View>
     {editedAt ? <Text style={styles.postEdited}>Edited at {editedAt}{post.editedBy !== post.authorId ? ` by @${post.editedByUsername || 'admin'}` : ''}</Text> : null}
@@ -83,7 +90,9 @@ export const styles = StyleSheet.create({
   postDate: { color: colors.muted, fontSize: 12 },
   postTitle: { color: colors.text, fontWeight: '600', fontSize: 18 },
   postDescription: { color: colors.text, fontSize: 14, marginTop: 4 },
-  postBody: { color: colors.muted, fontSize: 14, lineHeight: 20, marginTop: 8 },
+  postPreview: { height: 60, overflow: 'hidden', position: 'relative', marginTop: 8 },
+  postPreviewFade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 22, width: '100%' },
+  postBody: { color: colors.muted, fontSize: 14, lineHeight: 20 },
   postEvent: { borderLeftWidth: 2, borderLeftColor: colors.accent, paddingLeft: 8, marginTop: 10 },
   postEventText: { color: colors.text, fontSize: 13 },
   postFooter: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },

@@ -15,3 +15,4 @@
 - [Profile Editing](profile-editing.md)
 - [Material Date Time Pickers](material-date-time-pickers.md)
 - [Edit Posts](edit-posts.md)
+- [Home post previews](home-post-previews.md)
