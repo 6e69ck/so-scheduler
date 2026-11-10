@@ -50,7 +50,7 @@ function Action({ label, onPress }: { label: string; onPress: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.panel, borderColor: colors.accent, borderWidth: StyleSheet.hairlineWidth, borderRadius: 6, padding: 12, marginBottom: 10 },
+  card: { backgroundColor: colors.panel, padding: 12, marginBottom: 10 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 6 }, liveMark: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.accent },
   kicker: { color: colors.accent, fontSize: 12, fontWeight: '700', flex: 1 }, status: { color: colors.muted, fontSize: 11 },
   title: { color: colors.text, fontSize: 18, fontWeight: '700', marginTop: 6 }, schedule: { color: colors.muted, fontSize: 13, marginTop: 4 },

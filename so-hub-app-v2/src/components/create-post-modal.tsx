@@ -103,7 +103,7 @@ export function CreatePostModal({ visible, onClose, onSubmit, users, events, sho
       if (!selectedShowId) {
       const actualEndDate = endDate.trim() || startDate.trim();
       if (capacity.trim() && (!/^\d+$/.test(capacity.trim()) || Number(capacity) < 1)) {
-        setError('Capacity must be a positive whole number.');
+        setError('Staffing target must be a positive whole number.');
         return;
       }
       const startsAt = parseTorontoDateTime(startDate.trim(), startTime.trim());
@@ -234,7 +234,7 @@ export function CreatePostModal({ visible, onClose, onSubmit, users, events, sho
 
               <View style={styles.row}><MaterialDateField label="End date (optional)" value={endDate} onChange={setEndDate} /><MaterialTimeField label="End time" value={endTime} dateValue={endDate || startDate} onChange={setEndTime} /></View>
 
-              <Text style={styles.label}>Capacity (Max attendees, optional)</Text>
+              <Text style={styles.label}>People needed (optional target)</Text>
               <TextInput
                 style={styles.input}
                 placeholder="Leave blank for unlimited"

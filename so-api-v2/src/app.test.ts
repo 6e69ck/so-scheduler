@@ -434,3 +434,27 @@ test('legacy staff edits and Hub RSVPs keep both rosters in sync', async () => {
   assert.equal(ambiguous.status, 400);
   assert.match((await ambiguous.json() as any).error, /Ambiguous staff member/);
 });
+
+
+test('staffing target does not prevent additional members joining a show', async () => {
+  const created = await fetch(`${base}/api/v2/events`, {
+    method: 'POST', headers: { 'content-type': 'application/json', ...bearer(adminToken) },
+    body: JSON.stringify({ title: 'Advisory staffing regression', description: '', startsAt: '2026-10-09T14:00:00Z', endsAt: '2026-10-09T16:00:00Z', location: 'Toronto', capacity: 1 }),
+  });
+  assert.equal(created.status, 201);
+  const { event } = await created.json() as any;
+  try {
+    for (const token of [adminToken, memberToken]) {
+      const response = await fetch(`${base}/api/v2/events/${event.id}/rsvp`, {
+        method: 'POST', headers: { 'content-type': 'application/json', ...bearer(token) }, body: JSON.stringify({ response: 'going' }),
+      });
+      assert.equal(response.status, 200);
+      const data = await response.json() as any;
+      assert.equal(data.event.capacity, 1);
+      if (token === memberToken) {
+        assert.ok(data.event.goingUserIds.includes(DEMO_MEMBER_ID));
+        assert.equal(data.event.goingUserIds.length, 2);
+      }
+    }
+  } finally { await fetch(`${base}/api/v2/events/${event.id}`, { method: 'DELETE', headers: bearer(adminToken) }); }
+});

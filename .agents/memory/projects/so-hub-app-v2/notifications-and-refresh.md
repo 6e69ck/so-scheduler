@@ -10,3 +10,5 @@
 Depends on [API users and RBAC](../so-api-v2/users-and-rbac.md) and [shared notifications](../so-hub-v2/notifications.md).
 
 [observed] (2026-11-10) When Expo Go still warned despite checking before token registration, deferring the notifications module import until after the Android Expo Go check avoids loading unsupported remote notification code. Device-alert prompts and listeners are skipped there; in-app notifications remain available.
+
+[observed] (2026-11-10) When warnings persisted with the deprecated `Constants.appOwnership` guard, the guard was switched to Expo's `isRunningInExpoGo()`, matching the notifications package's own warning detection. Physical-device confirmation remains necessary.

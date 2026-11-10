@@ -37,7 +37,7 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.container}>
-      <Screen refreshing={refreshing} onRefresh={() => { void refreshHome(); }}>
+      <Screen edgeToEdge refreshing={refreshing} onRefresh={() => { void refreshHome(); }}>
         {activeShow ? <ActiveShowCard key={activeShow.id} show={activeShow} currentUser={currentUser} /> : null}
         {posts
           .slice()

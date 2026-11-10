@@ -63,7 +63,7 @@ export default function EventDetailsScreen() {
       <View style={styles.divider} /><Text style={styles.metaLabel}>WHERE</Text><Text style={styles.metaValue}>{event.location}</Text>
     </View>
     {event.description ? <Text style={styles.description}>{event.description}</Text> : null}
-    <View style={styles.responseHeader}><Text style={styles.count}>{goingCount}{event.capacity ? ` / ${event.capacity}` : ''} going</Text></View>
+    <View style={styles.responseHeader}><Text style={styles.count}>{goingCount} going{event.capacity ? ` · ${event.capacity} needed` : ''}</Text></View>
     <View style={styles.actions}><Pressable accessibilityRole="button" disabled={busy} onPress={() => { void respond('going'); }} style={[styles.choice, response === 'going' && styles.choiceActive]}><View style={styles.choiceContent}>{response === 'going' ? <VectorIcon name="check" color={colors.accentInk} size={16} /> : null}<Text style={[styles.choiceText, response === 'going' && styles.choiceTextActive]}>Going</Text></View></Pressable><Pressable accessibilityRole="button" disabled={busy} onPress={() => { void respond('no'); }} style={[styles.choice, response === 'no' ? styles.choiceNo : styles.choiceNoOutline]}><Text style={[styles.choiceText, response === 'no' ? styles.choiceTextActive : null]}>No</Text></Pressable></View>
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
     <MemberList title="Going" members={detail.roster.going} />

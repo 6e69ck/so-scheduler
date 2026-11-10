@@ -522,9 +522,6 @@ export function createApp(store: DemoStore = createDemoStore()) {
       const event = await EventModel.findOne({ id: req.params.id, status: 'published' });
       if (!event) return res.status(404).json({ error: 'Event not found' });
 
-      if (response === 'going' && event.capacity !== null && event.goingUserIds.length >= event.capacity && !event.goingUserIds.includes(user.id)) {
-        return res.status(409).json({ error: 'Event is full' });
-      }
 
       event.goingUserIds = event.goingUserIds.filter((id) => id !== user.id);
       event.noUserIds = event.noUserIds.filter((id) => id !== user.id);
@@ -539,9 +536,6 @@ export function createApp(store: DemoStore = createDemoStore()) {
     const event = store.events.find((item) => item.id === req.params.id && item.status === 'published');
     if (!event) return res.status(404).json({ error: 'Event not found' });
 
-    if (response === 'going' && event.capacity !== null && event.goingUserIds.length >= event.capacity && !event.goingUserIds.includes(user.id)) {
-      return res.status(409).json({ error: 'Event is full' });
-    }
     event.goingUserIds = event.goingUserIds.filter((id) => id !== user.id);
     event.noUserIds = event.noUserIds.filter((id) => id !== user.id);
     if (response === 'going') event.goingUserIds.push(user.id);

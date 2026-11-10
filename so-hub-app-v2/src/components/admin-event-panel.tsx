@@ -182,7 +182,7 @@ export function AdminEventPanel({ detail, onSaved, onDelete }: { detail: EventDe
       let endsAt = parseTorontoInput(`${standalone.endsAt.slice(0, 10)} ${standalone.endsAt.slice(11, 16)}`);
       const capacity = standalone.capacity.trim() ? Number(standalone.capacity) : null;
       if (startsAt && endsAt && endsAt <= startsAt) endsAt = new Date(Date.parse(endsAt) + 86400000).toISOString();
-      if (!startsAt || !endsAt || endsAt <= startsAt || (capacity !== null && (!Number.isInteger(capacity) || capacity < 1))) { setError('Check date, start/end time, and capacity.'); return; }
+      if (!startsAt || !endsAt || endsAt <= startsAt || (capacity !== null && (!Number.isInteger(capacity) || capacity < 1))) { setError('Check date, start/end time, and staffing target.'); return; }
       await act(async () => { await updateEvent(event.id, { title: standalone.title.trim(), description: standalone.description.trim(), startsAt, endsAt, location: standalone.location.trim(), capacity, status: standalone.status }); setEditing(false); }, 'Event saved.');
     }
   }
@@ -276,7 +276,7 @@ export function AdminEventPanel({ detail, onSaved, onDelete }: { detail: EventDe
           <View style={styles.row}><MaterialTimeField label="Start time" value={standalone.startsAt.slice(11, 16)} dateValue={standalone.startsAt.slice(0, 10)} onChange={(time) => setStandalone((prev) => ({ ...prev, startsAt: `${prev.startsAt.slice(0, 10)} ${time}` }))} /><MaterialTimeField label="End time" value={standalone.endsAt.slice(11, 16)} dateValue={standalone.endsAt.slice(0, 10)} onChange={(time) => setStandalone((prev) => ({ ...prev, endsAt: `${prev.endsAt.slice(0, 10)} ${time}` }))} /></View>
         </DisclosureSection>
         <TextField label="Location" value={standalone.location} onChangeText={(value) => setStandalone((prev) => ({ ...prev, location: value }))} />
-        <TextField label="Capacity" value={standalone.capacity} onChangeText={(value) => setStandalone((prev) => ({ ...prev, capacity: value.replace(/[^0-9]/g, '') }))} keyboardType="numeric" />
+        <TextField label="People needed (optional target)" value={standalone.capacity} onChangeText={(value) => setStandalone((prev) => ({ ...prev, capacity: value.replace(/[^0-9]/g, '') }))} keyboardType="numeric" />
         <Selector label="Visibility" value={standalone.status} values={['draft', 'published']} onChange={(value) => setStandalone((prev) => ({ ...prev, status: value }))} />
       </>}
       <Button label={busy ? 'Saving…' : 'Save changes'} disabled={busy} onPress={() => { void save(); }} />

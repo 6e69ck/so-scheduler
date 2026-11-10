@@ -8,8 +8,8 @@ import { router, type Href } from 'expo-router';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { PostAttachmentPreview } from './post-attachment-preview';
 
-export function Screen({ children, refreshing = false, onRefresh }: { children: React.ReactNode; refreshing?: boolean; onRefresh?: () => void }) {
-  return <ScrollView style={styles.screen} contentInsetAdjustmentBehavior="never" contentContainerStyle={styles.screenContent} showsVerticalScrollIndicator={false} refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} colors={[colors.accent]} /> : undefined}>{children}</ScrollView>;
+export function Screen({ children, refreshing = false, onRefresh, edgeToEdge = false }: { children: React.ReactNode; refreshing?: boolean; onRefresh?: () => void; edgeToEdge?: boolean }) {
+  return <ScrollView style={styles.screen} contentInsetAdjustmentBehavior="never" contentContainerStyle={[styles.screenContent, edgeToEdge && styles.edgeToEdge]} showsVerticalScrollIndicator={false} refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} colors={[colors.accent]} /> : undefined}>{children}</ScrollView>;
 }
 
 function formatEventDate(iso: string) {
@@ -84,6 +84,7 @@ function PostBodyPreview({ value }: { value: string }) {
 export const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   screenContent: { padding: 12, paddingBottom: 20 },
+  edgeToEdge: { paddingHorizontal: 0, paddingTop: 0 },
   eventCard: { backgroundColor: colors.panel, borderRadius: 6, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, padding: 12, marginBottom: 8 },
   eventTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 },
   eventMonth: { color: colors.accent, fontWeight: '600', fontSize: 12 },
@@ -103,7 +104,7 @@ export const styles = StyleSheet.create({
   actionText: { color: colors.text, fontWeight: '600', fontSize: 14 },
   actionTextSelected: { color: colors.accentInk },
   error: { color: colors.danger, fontSize: 12, marginTop: 8 },
-  postCard: { backgroundColor: colors.panel, borderRadius: 6, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, padding: 12, marginBottom: 8 },
+  postCard: { backgroundColor: colors.panel, padding: 12, marginBottom: 8 },
   postTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
   typeText: { color: colors.accent, fontSize: 12, fontWeight: '500' },
   postDate: { color: colors.muted, fontSize: 12 },

@@ -4,6 +4,8 @@ Routing only. Consult at most five linked sources for a task; verify repository 
 
 ## Project features
 
+- **Home cards edge to edge** → [Home card layout](memory/projects/so-hub-app-v2/home-card-layout.md); trigger words: square cards, no borders, full width, feed padding.
+
 - **Join shows from event posts** → [Post show RSVPs](memory/projects/so-hub-app-v2/post-show-rsvp.md); trigger words: Going, No, feed RSVP, join from post, event post response.
 
 - **Confirmed post deletion** → [Post deletion](memory/projects/so-api-v2/post-deletion.md); trigger words: delete post, remove post, confirmation, linked show preservation.
@@ -16,6 +18,8 @@ Routing only. Consult at most five linked sources for a task; verify repository 
 - **Astro website** → [`so-hub-site-v2`](memory/projects/so-hub-site-v2/README.md); trigger words: Astro, React islands, website mirror, media.
 
 ## Decisions
+
+- **Show staffing is advisory** → [Staffing target](memory/decisions/advisory-show-staffing.md); trigger words: show full, capacity, RSVP reverted, wanted people, staffing guideline.
 
 - **Separate v2 projects and preserve v1** → [`v2-project-isolation.md`](memory/decisions/v2-project-isolation.md); trigger words: v1, v2, migrate, break, preserve.
 - **V2 schema extends V1** → [`v2-schema-compatibility.md`](memory/decisions/v2-schema-compatibility.md); trigger words: schema, V1 Event, Show, compatibility.
