@@ -1,5 +1,16 @@
 export type Role = 'member' | 'admin';
-export type AccountStatus = 'pending' | 'approved' | 'rejected';
+export type AccountStatus = 'active' | 'inactive' | 'suspended' | 'pending' | 'approved' | 'rejected';
+export type CurrentAccountStatus = 'active' | 'inactive' | 'suspended';
+export function normalizeAccountStatus(status: AccountStatus | string | null | undefined): CurrentAccountStatus {
+  if (status === 'approved') return 'active';
+  if (status === 'pending') return 'inactive';
+  if (status === 'rejected') return 'suspended';
+  if (status === 'active' || status === 'inactive' || status === 'suspended') return status;
+  return 'inactive';
+}
+export function isActiveAccount(status: AccountStatus | string | null | undefined): boolean {
+  return normalizeAccountStatus(status) === 'active';
+}
 export type IsoTime = string;
 
 export interface User {

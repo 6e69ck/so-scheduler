@@ -18,7 +18,7 @@ const UserSchema = new Schema<User>({
   creationTime: { type: String, required: true },
   lastActiveTime: { type: String, required: true },
   role: { type: String, enum: ['member', 'admin'], default: 'member' },
-  status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'approved' },
+  status: { type: String, enum: ['inactive', 'active', 'suspended', 'pending', 'approved', 'rejected'], default: 'active' },
 }, { timestamps: false, versionKey: false });
 
 const EventSchema = new Schema<Event>({

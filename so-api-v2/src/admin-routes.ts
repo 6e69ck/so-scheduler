@@ -3,6 +3,7 @@ import type { Express, Request, Response } from 'express';
 import mongoose, { Types } from 'mongoose';
 import { EventModel, NotificationModel, PostModel, ShowModel, UserModel } from './db.js';
 import type { DemoStore, Event, User } from './types.js';
+import { isActiveAccount } from './types.js';
 
 type Raw = Record<string, any>;
 const clean = (value: unknown) => typeof value === 'string' ? value.trim() : '';
@@ -247,29 +248,31 @@ export function registerAdminRoutes(app: Express, context: {
     if (!event || (event.status !== 'published' && user.role !== 'admin')) return res.status(404).json({ error: 'Event not found' });
     const rosterIds = [...event.goingUserIds, ...event.noUserIds];
     const users = isMongoActive()
-      ? await UserModel.find({ $or: [{ status: 'approved' }, { id: { $in: rosterIds } }] }).lean() as User[]
-      : store.users.filter((item) => item.status === 'approved' || rosterIds.includes(item.id));
+      ? await UserModel.find({ $or: [{ status: { $in: ['active', 'approved'] } }, { id: { $in: rosterIds } }] }).lean() as User[]
+      : store.users.filter((item) => isActiveAccount(item.status) || rosterIds.includes(item.id));
+    const inactiveIds = new Set(users.filter((item) => !isActiveAccount(item.status)).map((item) => item.id));
+    const eventForView = { ...event, goingUserIds: event.goingUserIds.filter((id) => !inactiveIds.has(id)), noUserIds: event.noUserIds.filter((id) => !inactiveIds.has(id)) };
     const member = (id: string, index: number) => {
       const profile = users.find((item) => item.id === id);
-      if (!profile || (profile.status !== 'approved' && user.role !== 'admin')) {
+      if (!profile || (!isActiveAccount(profile.status) && user.role !== 'admin')) {
         const legacyLabel = /^[a-f0-9]{8}$/i.test(id) ? 'N/A' : id;
         return { id: `legacy:${index}`, username: '', displayName: profile ? 'N/A' : legacyLabel, pfp: null, isRegistered: false };
       }
       return { ...publicUser(profile), isRegistered: true };
     };
     const roster = {
-      going: event.goingUserIds.map(member),
-      notGoing: event.noUserIds.map(member),
-      pending: users.filter((item) => item.status === 'approved' && !event.goingUserIds.includes(item.id) && !event.noUserIds.includes(item.id)).map(publicUser),
+      going: eventForView.goingUserIds.map(member),
+      notGoing: eventForView.noUserIds.map(member),
+      pending: users.filter((item) => isActiveAccount(item.status) && !eventForView.goingUserIds.includes(item.id) && !eventForView.noUserIds.includes(item.id)).map(publicUser),
     };
-    const hiddenUserIds = user.role === 'admin' ? new Set<string>() : new Set(users.filter((item) => item.status !== 'approved').map((item) => item.id));
+    const hiddenUserIds = user.role === 'admin' ? new Set<string>() : new Set(users.filter((item) => !isActiveAccount(item.status)).map((item) => item.id));
     if (user.role !== 'admin') {
       for (const id of rosterIds) if (/^[a-f0-9]{8}$/i.test(id) && !users.some((item) => item.id === id)) hiddenUserIds.add(id);
     }
-    if (user.role !== 'admin') return res.json({ event: publicEvent(event, hiddenUserIds), roster });
+    if (user.role !== 'admin') return res.json({ event: publicEvent(eventForView, hiddenUserIds), roster });
     const show = event.sourceShowId ? await getShow(event.sourceShowId) : null;
     const finance = await linkedFinancials(event);
-    return res.json({ event: publicEvent(event), roster, admin: { show, ...finance } });
+    return res.json({ event: publicEvent(eventForView), roster, admin: { show, ...finance } });
   });
 
   app.post('/api/v2/events', async (req, res) => {

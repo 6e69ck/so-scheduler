@@ -29,7 +29,7 @@ export class ApiClient {
 
   async bootstrap(token: string): Promise<Bootstrap> {
     const data = await this.request<Bootstrap>('/bootstrap', { token });
-    if (!data.currentUser?.id || data.currentUser.status !== 'approved' || !['member', 'admin'].includes(data.currentUser.role)
+    if (!data.currentUser?.id || !['active', 'approved'].includes(data.currentUser.status) || !['member', 'admin'].includes(data.currentUser.role)
       || !Array.isArray(data.users) || !Array.isArray(data.posts) || !Array.isArray(data.events) || !Array.isArray(data.notifications)) {
       throw new ApiError('The API did not return approved member access.', 403);
     }

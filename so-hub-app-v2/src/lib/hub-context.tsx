@@ -34,6 +34,8 @@ type HubContextValue = Bootstrap & {
   updateTransaction: (id: string, patch: Partial<Transaction>) => Promise<Transaction>;
   deleteTransaction: (id: string) => Promise<void>;
   createInvoice: (params: { eventId: string; type: string; customLineItems?: { description: string; amount: number }[]; customTotal?: number }) => Promise<Invoice>;
+  managementUsers: () => Promise<Bootstrap['currentUser'][]>;
+  updateManagedUser: (id: string, patch: Partial<Bootstrap['currentUser']>) => Promise<Bootstrap['currentUser']>;
 };
 const HubContext = createContext<HubContextValue | null>(null);
 
@@ -55,7 +57,19 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
       deleteEvent: session.deleteEvent, updateShow: session.updateShow,
       createTransaction: session.createTransaction, updateTransaction: session.updateTransaction,
       deleteTransaction: session.deleteTransaction, createInvoice: session.createInvoice,
+      managementUsers: session.managementUsers, updateManagedUser: session.updateManagedUser,
     }}>{children}<NotificationSetup currentUserId={state.data.currentUser.id} registerPushToken={session.registerPushToken} removePushToken={session.removePushToken} markNotificationRead={session.markNotificationRead} /></HubContext.Provider>;
+  }
+  if (state.status === 'restricted') {
+    const message = ['suspended', 'rejected'].includes(state.currentUser.status)
+      ? 'Your account has been suspended, please contact an admin if you believe this is incorrect.'
+      : 'Please wait for admin approval';
+    return <View style={styles.screen}>
+      <Text accessibilityRole="header" style={styles.title}>{message}</Text>
+      <Text style={styles.text}>You can sign in again later to check your account status.</Text>
+      <Pressable accessibilityRole="button" onPress={() => { void session.restore(); }} style={styles.button}><Text style={styles.buttonText}>Check again</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => { void session.logout(); }} style={styles.button}><Text style={styles.buttonText}>Sign out</Text></Pressable>
+    </View>;
   }
   if (state.status === 'signedOut') return <View style={styles.screen}><AuthModal visible onLogin={session.login} onRegister={session.register} notice={state.message} /></View>;
   if (state.status === 'loading') return <View style={styles.screen}><ActivityIndicator color={colors.accent} /><Text style={styles.text}>Checking your session…</Text></View>;

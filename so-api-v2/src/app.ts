@@ -5,7 +5,7 @@ import { createDemoStore } from './demo-data.js';
 import { createAuthToken, hashPassword, verifyAuthToken, verifyPassword } from './auth.js';
 import { EventModel, NotificationModel, PostModel, PushTokenModel, UserModel } from './db.js';
 import { publicEvent, registerAdminRoutes } from './admin-routes.js';
-import type { Attachment, DemoStore, Event, Notification, Post, User } from './types.js';
+import { isActiveAccount, normalizeAccountStatus, type Attachment, type DemoStore, type Event, type Notification, type Post, type User } from './types.js';
 
 const hexId = () => randomBytes(4).toString('hex');
 const clean = (value: unknown) => typeof value === 'string' ? value.trim() : '';
@@ -15,7 +15,7 @@ const isIso = (value: unknown): value is string => typeof value === 'string'
 
 function sanitizeUser(user: User): Omit<User, 'passwordHash'> {
   const { passwordHash: _, ...safe } = user;
-  return safe;
+  return { ...safe, status: normalizeAccountStatus(user.status) };
 }
 function directoryUser(target: User, viewer: User) {
   if (viewer.role !== 'admin') return { id: target.id, username: target.username, displayName: target.displayName };
@@ -39,10 +39,10 @@ export function createApp(store: DemoStore = createDemoStore()) {
     if (viewer.role === 'admin') return new Set();
     const [approved, unapproved] = isMongoActive()
       ? await Promise.all([
-        UserModel.find({ status: 'approved' }).select('id').lean() as unknown as Promise<Pick<User, 'id'>[]>,
-        UserModel.find({ status: { $ne: 'approved' } }).select('id').lean() as unknown as Promise<Pick<User, 'id'>[]>,
+        UserModel.find({ status: { $in: ['active', 'approved'] } }).select('id').lean() as unknown as Promise<Pick<User, 'id'>[]>,
+        UserModel.find({ status: { $nin: ['active', 'approved'] } }).select('id').lean() as unknown as Promise<Pick<User, 'id'>[]>,
       ])
-      : [store.users.filter((item) => item.status === 'approved'), store.users.filter((item) => item.status !== 'approved')];
+      : [store.users.filter((item) => isActiveAccount(item.status)), store.users.filter((item) => !isActiveAccount(item.status))];
     const approvedIds = new Set(approved.map((item) => item.id));
     const hiddenIds = new Set(unapproved.map((item) => item.id));
     for (const event of events) {
@@ -81,8 +81,8 @@ export function createApp(store: DemoStore = createDemoStore()) {
       res.status(401).json({ error: 'Authentication required' });
       return null;
     }
-    if (user.status !== 'approved') {
-      res.status(403).json({ error: 'Approved membership required' });
+    if (!isActiveAccount(user.status)) {
+      res.status(403).json({ error: 'Active team membership required' });
       return null;
     }
     return user;
@@ -114,9 +114,9 @@ export function createApp(store: DemoStore = createDemoStore()) {
   async function notifyForPost(post: Post, author: User) {
     let approved: User[] = [];
     if (isMongoActive()) {
-      approved = (await UserModel.find({ status: 'approved', id: { $ne: author.id } }).lean()) as unknown as User[];
+      approved = (await UserModel.find({ status: { $in: ['active', 'approved'] }, id: { $ne: author.id } }).lean()) as unknown as User[];
     } else {
-      approved = store.users.filter((user) => user.status === 'approved' && user.id !== author.id);
+      approved = store.users.filter((user) => isActiveAccount(user.status) && user.id !== author.id);
     }
 
     const createdNotifications: Notification[] = [];
@@ -249,7 +249,7 @@ export function createApp(store: DemoStore = createDemoStore()) {
       creationTime: timestamp,
       lastActiveTime: timestamp,
       role: 'member',
-      status: 'approved',
+      status: 'inactive',
     };
 
     if (isMongoActive()) {
@@ -312,7 +312,7 @@ export function createApp(store: DemoStore = createDemoStore()) {
     const viewer = await requireApproved(req, res);
     if (!viewer) return;
     const target = await findUserById(req.params.id);
-    if (!target || (target.status !== 'approved' && viewer.role !== 'admin')) return res.status(404).json({ error: 'User not found' });
+    if (!target || (!isActiveAccount(target.status) && viewer.role !== 'admin')) return res.status(404).json({ error: 'User not found' });
     return res.json({ user: { id: target.id, username: target.username, displayName: target.displayName, description: target.description || '', pfp: target.pfp || null } });
   });
 
@@ -348,7 +348,7 @@ export function createApp(store: DemoStore = createDemoStore()) {
 
     if (isMongoActive()) {
       const [allApprovedUsers, allPosts, allEvents, userNotifications] = await Promise.all([
-        UserModel.find({ status: 'approved' }).lean(),
+        UserModel.find({ status: { $in: ['active', 'approved'] } }).lean(),
         PostModel.find({}).sort({ createdAt: -1 }).lean(),
         EventModel.find(user.role === 'admin' ? {} : { status: 'published' }).sort({ startsAt: 1 }).lean(),
         NotificationModel.find({ userId: user.id }).sort({ createdAt: -1 }).lean(),
@@ -368,7 +368,7 @@ export function createApp(store: DemoStore = createDemoStore()) {
     const hiddenIds = await hiddenEventUserIds(user, visibleEvents);
     return res.json({
       currentUser: sanitizeUser(user),
-      users: store.users.filter((item) => item.status === 'approved').map((target) => directoryUser(target, user)),
+      users: store.users.filter((item) => isActiveAccount(item.status)).map((target) => directoryUser(target, user)),
       posts: [...store.posts].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
       events: visibleEvents.sort((a, b) => a.startsAt.localeCompare(b.startsAt)).map((event) => publicEvent(event, hiddenIds)),
       notifications: store.notifications.filter((item) => item.userId === user.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
@@ -567,7 +567,7 @@ export function createApp(store: DemoStore = createDemoStore()) {
       creationTime: timestamp,
       lastActiveTime: timestamp,
       role: 'member',
-      status: 'pending',
+      status: 'inactive',
     };
 
     if (isMongoActive()) {
@@ -578,29 +578,80 @@ export function createApp(store: DemoStore = createDemoStore()) {
     return res.status(201).json({ user: sanitizeUser(user) });
   });
 
+  // Admin directory and lifecycle controls. Legacy statuses are normalized on output,
+  // while old v1 documents remain readable without a database migration.
+  app.get('/api/v2/management/users', async (req, res) => {
+    if (!await requireAdmin(req, res)) return;
+    const users = isMongoActive() ? await UserModel.find({}).sort({ creationTime: -1 }).lean() as unknown as User[] : store.users;
+    return res.json({ users: users.map(sanitizeUser) });
+  });
+
+  app.patch('/api/v2/management/users/:id', async (req, res) => {
+    const administrator = await requireAdmin(req, res);
+    if (!administrator) return;
+    const fields = ['email', 'username', 'displayName', 'fullName', 'description', 'birthdate', 'gender', 'phone', 'pfp', 'role', 'status'] as const;
+    const patch: Partial<User> = {};
+    for (const field of fields) {
+      if (!Object.hasOwn(req.body || {}, field)) continue;
+      let value = req.body[field];
+      if (field === 'status') {
+        if (!['active', 'inactive', 'suspended', 'approved', 'pending', 'rejected'].includes(value)) return res.status(400).json({ error: 'Invalid account status' });
+        value = normalizeAccountStatus(value);
+      } else if (field === 'role') {
+        if (value !== 'member' && value !== 'admin') return res.status(400).json({ error: 'Invalid role' });
+      } else if (field === 'email') {
+        if (typeof value !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())) return res.status(400).json({ error: 'A valid email is required' });
+        value = value.trim().toLowerCase();
+      } else if (field === 'username') {
+        if (typeof value !== 'string' || !/^[a-z0-9_]{3,24}$/i.test(value.trim())) return res.status(400).json({ error: 'Username must be 3–24 characters using letters, numbers, or underscores' });
+        value = value.trim().toLowerCase();
+      } else if (field === 'pfp' && typeof value === 'string') {
+        if (value.length > 850_000) return res.status(413).json({ error: 'Profile photo is too large' });
+        if (value && !/^https?:\/\//i.test(value) && !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(value)) return res.status(400).json({ error: 'Profile photo must be an HTTPS URL or a supported image' });
+      } else if (value !== null && typeof value !== 'string') return res.status(400).json({ error: `Invalid ${field}` });
+      if (['displayName', 'fullName'].includes(field) && (typeof value !== 'string' || !value.trim())) return res.status(400).json({ error: `${field} cannot be empty` });
+      if (field === 'birthdate' && typeof value === 'string' && value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) return res.status(400).json({ error: 'Birthdate must use YYYY-MM-DD' });
+      (patch as Record<string, unknown>)[field] = typeof value === 'string' && !['pfp'].includes(field) ? value.trim() : value;
+    }
+    if (!Object.keys(patch).length) return res.status(400).json({ error: 'No user fields provided' });
+    if (req.params.id === administrator.id && (patch.role !== undefined || patch.status !== undefined)) {
+      return res.status(400).json({ error: 'Administrators cannot change their own role or account status' });
+    }
+    const duplicate = patch.email || patch.username ? (isMongoActive()
+      ? await UserModel.findOne({ id: { $ne: req.params.id }, $or: [...(patch.email ? [{ email: patch.email }] : []), ...(patch.username ? [{ username: patch.username }] : [])] }).lean()
+      : store.users.find((item) => item.id !== req.params.id && ((patch.email && item.email === patch.email) || (patch.username && item.username === patch.username)))) : null;
+    if (duplicate) return res.status(409).json({ error: 'Email or username already exists' });
+    const updated = isMongoActive()
+      ? await UserModel.findOneAndUpdate({ id: req.params.id }, { $set: patch }, { new: true, runValidators: true }).lean() as unknown as User | null
+      : (() => { const existing = store.users.find((item) => item.id === req.params.id); return existing ? Object.assign(existing, patch) : null; })();
+    if (!updated || !updated.id) return res.status(404).json({ error: 'User not found' });
+    return res.json({ user: sanitizeUser(updated) });
+  });
+
   app.get('/api/v2/users/pending', async (req, res) => {
     if (!await requireAdmin(req, res)) return;
     if (isMongoActive()) {
-      const users = await UserModel.find({ status: 'pending' }).lean();
+      const users = await UserModel.find({ status: { $in: ['inactive', 'pending'] } }).lean();
       return res.json({ users: (users as unknown as User[]).map(sanitizeUser) });
     }
-    res.json({ users: store.users.filter((user) => user.status === 'pending').map(sanitizeUser) });
+    res.json({ users: store.users.filter((user) => normalizeAccountStatus(user.status) === 'inactive').map(sanitizeUser) });
   });
 
   app.patch('/api/v2/users/:id/status', async (req, res) => {
     if (!await requireAdmin(req, res)) return;
     const nextStatus = req.body?.status;
-    if (nextStatus !== 'approved' && nextStatus !== 'rejected') return res.status(400).json({ error: 'Invalid status' });
+    if (!['active', 'inactive', 'suspended', 'approved', 'pending', 'rejected'].includes(nextStatus)) return res.status(400).json({ error: 'Invalid status' });
+    const canonicalStatus = normalizeAccountStatus(nextStatus);
 
     if (isMongoActive()) {
-      const user = await UserModel.findOneAndUpdate({ id: req.params.id }, { status: nextStatus }, { new: true }).lean();
+      const user = await UserModel.findOneAndUpdate({ id: req.params.id }, { status: canonicalStatus }, { new: true }).lean();
       if (!user) return res.status(404).json({ error: 'User not found' });
       return res.json({ user: sanitizeUser(user as unknown as User) });
     }
 
     const user = store.users.find((item) => item.id === req.params.id);
     if (!user) return res.status(404).json({ error: 'User not found' });
-    user.status = nextStatus;
+    user.status = canonicalStatus;
     return res.json({ user: sanitizeUser(user) });
   });
 

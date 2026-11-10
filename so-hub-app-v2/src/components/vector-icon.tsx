@@ -1,9 +1,9 @@
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import type { ColorValue } from 'react-native';
 
-type IconName = 'back' | 'next' | 'previous' | 'up' | 'down' | 'plus' | 'check' | 'close' | 'edit' | 'play' | 'save' | 'home' | 'notifications' | 'calendar';
+type IconName = 'back' | 'next' | 'previous' | 'up' | 'down' | 'plus' | 'check' | 'close' | 'edit' | 'play' | 'save' | 'home' | 'notifications' | 'calendar' | 'management';
 
-const paths: Record<Exclude<IconName, 'home' | 'notifications' | 'calendar'>, string> = {
+const paths: Record<Exclude<IconName, 'home' | 'notifications' | 'calendar' | 'management'>, string> = {
   back: 'M19 12H5m0 0 7-7m-7 7 7 7',
   previous: 'M19 12H5m0 0 7-7m-7 7 7 7',
   next: 'M5 12h14m0 0-7-7m7 7-7 7',
@@ -22,6 +22,7 @@ export function VectorIcon({ name, color, size = 20 }: { name: IconName; color: 
     {name === 'home' ? <Path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" /> : null}
     {name === 'notifications' ? <Path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" /> : null}
     {name === 'calendar' ? <><Rect x={3} y={5} width={18} height={16} rx={2} stroke={color} strokeWidth={1.8} /><Path d="M16 3v4M8 3v4M3 10h18" stroke={color} strokeWidth={1.8} strokeLinecap="round" /><Circle cx={8} cy={14} r={1} fill={color} /><Circle cx={12} cy={14} r={1} fill={color} /><Circle cx={16} cy={14} r={1} fill={color} /></> : null}
-    {name !== 'home' && name !== 'notifications' && name !== 'calendar' ? <Path d={paths[name]} fill={name === 'play' ? color : 'none'} stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /> : null}
+    {name === 'management' ? <><Circle cx={9} cy={8} r={3.5} stroke={color} strokeWidth={1.8} /><Path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M17 5.5a3 3 0 0 1 0 5.8m1 3.1c2 .6 3 2.1 3 4.1" stroke={color} strokeWidth={1.8} strokeLinecap="round" /></> : null}
+    {name !== 'home' && name !== 'notifications' && name !== 'calendar' && name !== 'management' ? <Path d={paths[name]} fill={name === 'play' ? color : 'none'} stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /> : null}
   </Svg>;
 }

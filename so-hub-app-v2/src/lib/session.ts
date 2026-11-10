@@ -7,6 +7,7 @@ export type SessionState =
   | { status: 'loading' }
   | { status: 'signedOut'; message?: string }
   | { status: 'error'; message: string }
+  | { status: 'restricted'; token: string; currentUser: User }
   | { status: 'authenticated'; token: string; data: Bootstrap };
 export type Registration = { email: string; password: string; username: string; fullName: string; gender: string; birthdate: string };
 export type NewPost = { type: 'info' | 'event'; title: string; description?: string; body: string; attachments?: PostAttachment[]; eventId?: string; event?: { startsAt: string; endsAt: string; location: string; capacity?: number | null } };
@@ -51,6 +52,9 @@ export class HubSession {
         if (revision === this.revision) this.update({ status: 'signedOut' });
         return;
       }
+      const { user } = await this.api.request<{ user: User }>('/auth/me', { token });
+      if (revision !== this.revision) return;
+      if (!['active', 'approved'].includes(user.status)) { this.update({ status: 'restricted', token, currentUser: user }); return; }
       const data = await this.api.bootstrap(token);
       if (revision === this.revision) this.update({ status: 'authenticated', token, data });
     } catch (error) { await this.failure(error, revision); }
@@ -61,9 +65,12 @@ export class HubSession {
     try {
       const response = await this.api.request<{ token: string }>(path, { method: 'POST', body });
       if (!response.token || typeof response.token !== 'string') throw new ApiError('The API did not return a session token.');
-      const data = await this.api.bootstrap(response.token);
+      const { user } = await this.api.request<{ user: User }>('/auth/me', { token: response.token });
       if (revision !== this.revision) return;
       await this.save(response.token, revision);
+      if (!['active', 'approved'].includes(user.status)) { this.update({ status: 'restricted', token: response.token, currentUser: user }); return; }
+      const data = await this.api.bootstrap(response.token);
+      if (revision !== this.revision) return;
       if (revision === this.revision) this.update({ status: 'authenticated', token: response.token, data });
     } catch (error) {
       if (revision === this.revision) {
@@ -131,6 +138,8 @@ export class HubSession {
   removePushToken = async (token: string) => {
     await this.authorized<{ success: boolean }>('/push-tokens', 'DELETE', { token });
   };
+  managementUsers = async () => (await this.authorized<{ users: User[] }>('/management/users', 'GET')).result.users;
+  updateManagedUser = async (id: string, patch: Partial<User>) => (await this.authorized<{ user: User }>(`/management/users/${encodeURIComponent(id)}`, 'PATCH', patch)).result.user;
   private async authorized<T>(path: string, method: string, body?: unknown) {
     const state = this.state;
     if (state.status !== 'authenticated') throw new ApiError('Sign in before continuing.', 401);

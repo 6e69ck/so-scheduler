@@ -20,3 +20,4 @@
 - [Post composer, show links, and video embeds](post-composer-and-video-embeds.md)
 - [Calendar date navigation](calendar-date-navigation.md)
 - [Financial disclosures and invoice links](financial-disclosures-and-invoices.md)
+- [Account lifecycle and Management](account-lifecycle-management.md)
