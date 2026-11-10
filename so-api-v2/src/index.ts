@@ -19,7 +19,7 @@ const port = Number(process.env.PORT || 4100);
 async function start() {
   assertAuthConfiguration();
   await connectMongo();
-  const app = createApp();
+  const app = createApp(undefined, { requireMongo: true });
   app.listen(port, '0.0.0.0', () => {
     console.log(`so-api-v2 listening on http://localhost:${port}`);
   });

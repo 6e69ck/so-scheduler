@@ -75,6 +75,12 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
   }
   if (state.status === 'signedOut') return <View style={styles.screen}><AuthModal visible onLogin={session.login} onRegister={session.register} notice={state.message} /></View>;
   if (state.status === 'loading') return <View style={styles.screen}><ActivityIndicator color={colors.accent} /><Text style={styles.text}>Checking your session…</Text></View>;
+  if (state.status === 'offline') return <View style={styles.screen}>
+    <Text accessibilityRole="header" style={styles.title}>Can't reach server</Text>
+    <Text style={styles.text}>Your sign-in is saved. Try again when the connection is back.</Text>
+    <Pressable accessibilityRole="button" onPress={() => { void session.restore(); }} style={styles.button}><Text style={styles.buttonText}>Try again</Text></Pressable>
+    <Pressable accessibilityRole="button" onPress={() => { void session.logout(); }} style={styles.button}><Text style={styles.buttonText}>Sign out</Text></Pressable>
+  </View>;
   return <View style={styles.screen}>
     <Text accessibilityRole="header" style={styles.title}>Unable to verify access</Text>
     <Text accessibilityRole="alert" style={styles.text}>{state.message}</Text>

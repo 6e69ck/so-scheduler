@@ -24,7 +24,7 @@ function directoryUser(target: User, viewer: User) {
   return directory;
 }
 
-export function createApp(store: DemoStore = createDemoStore()) {
+export function createApp(store: DemoStore = createDemoStore(), options: { requireMongo?: boolean } = {}) {
   const isMongoActive = () => mongoose.connection.readyState === 1;
   const demoPushTokens = new Map<string, { userId: string; platform: 'ios' | 'android' }>();
 
@@ -178,12 +178,20 @@ export function createApp(store: DemoStore = createDemoStore()) {
     if (req.method === 'OPTIONS') return res.sendStatus(204);
     next();
   });
+  // The prototype store is useful in tests, but a live API must never silently
+  // switch to temporary memory data after MongoDB disconnects.
+  if (options.requireMongo) {
+    app.use('/api/v2', (_req, res, next) => {
+      if (!isMongoActive()) return res.status(503).json({ error: "Can't reach server" });
+      next();
+    });
+  }
 
   const media = registerMediaRoutes(app, { requireAdmin, requireApproved, store });
 
   app.get('/health', (_req, res) => {
     const mongo = isMongoActive();
-    res.json({ ok: true, mode: mongo ? 'mongodb' : 'demo-memory' });
+    res.status(mongo ? 200 : 503).json({ ok: mongo, mode: mongo ? 'mongodb' : 'unavailable', ...(!mongo ? { error: "Can't reach server" } : {}) });
   });
 
   // ==========================================

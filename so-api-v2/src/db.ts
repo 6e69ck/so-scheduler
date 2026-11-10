@@ -176,7 +176,7 @@ export async function connectMongo(): Promise<boolean> {
     await seedMongoIfEmpty();
     return true;
   } catch (error) {
-    console.warn(`[so-api-v2] MongoDB connection failed or timed out: ${(error as Error).message}. Operating in fallback mode.`);
+    console.warn(`[so-api-v2] MongoDB connection failed or timed out: ${(error as Error).message}. API actions will return 503 until the database reconnects.`);
     return false;
   }
 }

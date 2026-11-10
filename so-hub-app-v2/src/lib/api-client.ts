@@ -1,14 +1,20 @@
 import type { Bootstrap } from './data';
 
 export class ApiError extends Error {
-  constructor(message: string, public status = 0) { super(message); }
+  status: number;
+  constructor(message: string, status = 0) { super(message); this.status = status; }
 }
 
 export class ApiClient {
-  constructor(public origin: string | null, private fetcher: typeof fetch = fetch) {}
+  origin: string | null;
+  private fetcher: typeof fetch;
+  constructor(origin: string | null, fetcher: typeof fetch = fetch) {
+    this.origin = origin;
+    this.fetcher = fetcher;
+  }
 
   async request<T>(path: string, options: { method?: string; token?: string; body?: unknown } = {}): Promise<T> {
-    if (!this.origin) throw new ApiError('API address is missing. Start the Expo dev server or set EXPO_PUBLIC_API_URL to your HTTPS API origin.');
+    if (!this.origin) throw new ApiError("Can't reach server");
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), 12000);
     try {
@@ -18,12 +24,13 @@ export class ApiClient {
         ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
       });
       const body = await response.json().catch(() => null);
+      if (response.status >= 500) throw new ApiError("Can't reach server", response.status);
       if (!response.ok) throw new ApiError(body?.error || `API request failed (${response.status}).`, response.status);
       if (!body) throw new ApiError('The API returned an invalid response.');
       return body as T;
     } catch (error) {
       if (error instanceof ApiError) throw error;
-      throw new ApiError(`Unable to reach the API at ${this.origin}. Check that the API is running and the address is reachable from this device. An Expo tunnel alone cannot reach a separate localhost port.`);
+      throw new ApiError("Can't reach server");
     } finally { clearTimeout(timer); }
   }
 

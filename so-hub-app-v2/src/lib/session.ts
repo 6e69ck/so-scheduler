@@ -7,6 +7,7 @@ export type SessionState =
   | { status: 'loading' }
   | { status: 'signedOut'; message?: string }
   | { status: 'error'; message: string }
+  | { status: 'offline'; token: string }
   | { status: 'restricted'; token: string; currentUser: User }
   | { status: 'authenticated'; token: string; data: Bootstrap };
 export type Registration = { email: string; password: string; username: string; fullName: string; gender: string; birthdate: string };
@@ -31,21 +32,26 @@ export class HubSession {
     });
     return this.writes;
   }
-  private async failure(error: unknown, revision: number) {
+  private async failure(error: unknown, revision: number, fallbackToken?: string | null) {
     if (revision !== this.revision) return;
     const message = error instanceof Error ? error.message : 'Unable to verify your session.';
     if (error instanceof ApiError && [401, 403].includes(error.status)) {
       this.update({ status: 'signedOut', message: error.status === 401 ? 'Your session expired. Please sign in again.' : message });
       await this.save(null, revision);
+    } else if (error instanceof ApiError && (error.status === 0 || error.status >= 500)) {
+      const existingToken = fallbackToken || (this.state.status === 'authenticated' || this.state.status === 'restricted' || this.state.status === 'offline' ? this.state.token : null);
+      if (existingToken) this.update({ status: 'offline', token: existingToken });
+      else this.update({ status: 'signedOut', message: "Can't reach server" });
     } else this.update({ status: 'error', message });
   }
 
   restore = async () => {
     const revision = ++this.revision;
     this.update({ status: 'loading' });
+    let token: string | null = null;
     try {
       await this.writes;
-      const token = await this.storage.getItem(TOKEN_KEY);
+      token = await this.storage.getItem(TOKEN_KEY);
       if (revision !== this.revision) return;
       if (!token || token.startsWith('mock_')) {
         await this.save(null, revision);
@@ -57,26 +63,27 @@ export class HubSession {
       if (!['active', 'approved'].includes(user.status)) { this.update({ status: 'restricted', token, currentUser: user }); return; }
       const data = await this.api.bootstrap(token);
       if (revision === this.revision) this.update({ status: 'authenticated', token, data });
-    } catch (error) { await this.failure(error, revision); }
+    } catch (error) { await this.failure(error, revision, token); }
   };
 
   private async authenticate(path: string, body: unknown) {
     const revision = ++this.revision;
+    let sessionToken: string | null = null;
     try {
       const response = await this.api.request<{ token: string }>(path, { method: 'POST', body });
       if (!response.token || typeof response.token !== 'string') throw new ApiError('The API did not return a session token.');
-      const { user } = await this.api.request<{ user: User }>('/auth/me', { token: response.token });
+      sessionToken = response.token;
+      await this.save(sessionToken, revision);
+      const { user } = await this.api.request<{ user: User }>('/auth/me', { token: sessionToken });
       if (revision !== this.revision) return;
-      await this.save(response.token, revision);
-      if (!['active', 'approved'].includes(user.status)) { this.update({ status: 'restricted', token: response.token, currentUser: user }); return; }
-      const data = await this.api.bootstrap(response.token);
+      if (!['active', 'approved'].includes(user.status)) { this.update({ status: 'restricted', token: sessionToken, currentUser: user }); return; }
+      const data = await this.api.bootstrap(sessionToken);
       if (revision !== this.revision) return;
-      if (revision === this.revision) this.update({ status: 'authenticated', token: response.token, data });
+      if (revision === this.revision) this.update({ status: 'authenticated', token: sessionToken, data });
     } catch (error) {
       if (revision === this.revision) {
-        await this.save(null, revision);
-        // Keep the sign-in form visible with the actual API error.
-        this.update({ status: 'signedOut' });
+        if (sessionToken) await this.failure(error, revision, sessionToken);
+        // Login failures without a token keep the form and its error visible.
       }
       throw error;
     }
