@@ -182,13 +182,7 @@ export function CreatePostModal({ visible, onClose, onSubmit, users }: CreatePos
           />
 
           <Text style={styles.label}>Short Description (Optional)</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Brief preview of this post"
-            placeholderTextColor={colors.muted}
-            value={description}
-            onChangeText={setDescription}
-          />
+          <MentionTextInput style={styles.input} placeholder="Brief preview of this post" value={description} onChangeText={setDescription} users={users} />
 
           <Text style={styles.label}>Body * (type @ to mention a user)</Text>
           <MentionTextInput style={[styles.input, styles.textArea]} placeholder="Write the full post contents..." value={body} onChangeText={setBody} users={users} multiline numberOfLines={4} />
