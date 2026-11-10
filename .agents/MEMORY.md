@@ -4,6 +4,10 @@ Routing only. Consult at most five linked sources for a task; verify repository 
 
 ## Project features
 
+- **Confirmed post deletion** → [Post deletion](memory/projects/so-api-v2/post-deletion.md); trigger words: delete post, remove post, confirmation, linked show preservation.
+- **Attachment menu above button** → [Attachment type menu](memory/projects/so-hub-app-v2/attachment-type-menu.md); trigger words: add attachment, Link Image Video, anchored popup.
+- **Legacy approval grouping** → [Management](memory/projects/so-hub-app-v2/account-lifecycle-management.md); trigger words: legacy accounts, waiting for approval, collapsed group.
+
 - **API, auth, schemas, migration, development relay, account lifecycle** → [`so-api-v2`](memory/projects/so-api-v2/README.md); trigger words: Express, Mongo, JWT, schema, V1, Show, invoice, transaction, import, relay, invoice URL, push tokens, profile update, on-demand profile, post editing, username registration, mentions, API routes, architecture summary, inactive, suspended, approval, management users.
 - **Shared Hub product behavior** → [`so-hub-v2`](memory/projects/so-hub-v2/README.md); trigger words: posts, events, RSVP, notifications, mentions, calendar, palette.
 - **Native app behavior and UX** → [`so-hub-app-v2`](memory/projects/so-hub-app-v2/README.md); trigger words: Expo, React Native, login flash, attendee profile, N/A RSVP, optimistic RSVP, show selector, Shows, event details, admin controls, profile save, discard edits, profile image crop, notification empty state, owl, calendar date jump, invoice link, financial disclosure, YouTube embeds, attachments, design, inactive account, suspended account, Management tab, approval.

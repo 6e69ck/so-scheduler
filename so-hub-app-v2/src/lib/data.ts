@@ -4,7 +4,7 @@ import { resolveApiOrigin } from './api-config';
 export type User = {
   id: string; displayName: string; fullName: string; username?: string; role: 'admin' | 'member'; status: 'active' | 'inactive' | 'suspended' | 'pending' | 'approved' | 'rejected';
   email?: string; gender?: string | null; birthdate?: string | null; phone?: string | null;
-  pfp?: string | null; description?: string;
+  pfp?: string | null; description?: string; legacyImportId?: string;
 };
 export type Event = {
   id: string; title: string; description: string; startsAt: string; endsAt: string;

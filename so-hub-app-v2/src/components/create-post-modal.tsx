@@ -1,3 +1,4 @@
+import { AddAttachmentButton } from './add-attachment-button';
 import React, { useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -47,7 +48,6 @@ export function CreatePostModal({ visible, onClose, onSubmit, users, events, sho
   const [description, setDescription] = useState('');
   const [body, setBody] = useState('');
   const [attachments, setAttachments] = useState<PostAttachment[]>([]);
-  const [attachmentDialogVisible, setAttachmentDialogVisible] = useState(false);
 
   // Event specific fields
   const [location, setLocation] = useState('');
@@ -207,7 +207,7 @@ export function CreatePostModal({ visible, onClose, onSubmit, users, events, sho
             <TextInput value={item.title || ''} onChangeText={(title) => setAttachments((current) => current.map((entry, position) => position === index ? { ...entry, title } : entry))} placeholder="Label (optional)" placeholderTextColor={colors.muted} style={styles.input} />
             <Pressable accessibilityRole="button" onPress={() => setAttachments((current) => current.filter((_, position) => position !== index))} style={styles.removeAttachment}><Text style={styles.removeAttachmentText}>Remove attachment</Text></Pressable>
           </View>)}
-          {attachments.length < 20 ? <Pressable accessibilityRole="button" onPress={() => setAttachmentDialogVisible(true)} style={styles.addAttachment}><VectorIcon name="plus" color={colors.accent} size={16} /><Text style={styles.addAttachmentText}>Add attachment</Text></Pressable> : null}
+          {attachments.length < 20 ? <AddAttachmentButton onAdd={(type) => setAttachments((current) => [...current, { type, url: '' }])} /> : null}
 
           {type === 'event' ? (
             <View style={styles.eventSection}>
@@ -256,14 +256,7 @@ export function CreatePostModal({ visible, onClose, onSubmit, users, events, sho
             <Text style={styles.publishText}>{loading ? 'Publishing...' : 'Publish to Feed'}</Text>
           </Pressable>
         </ScrollView>
-        <Modal visible={attachmentDialogVisible} transparent animationType="fade" onRequestClose={() => setAttachmentDialogVisible(false)}>
-          <View style={styles.attachmentBackdrop}><View style={styles.attachmentDialog}>
-            <Text style={styles.dialogTitle}>Choose attachment type</Text>
-            <Text style={styles.showOptionMeta}>You can add its URL and label after choosing.</Text>
-            {(['link', 'image', 'video'] as const).map((attachmentType) => <Pressable key={attachmentType} accessibilityRole="button" onPress={() => { setAttachments((current) => [...current, { type: attachmentType, url: '' }]); setAttachmentDialogVisible(false); }} style={styles.showOption}><Text style={styles.showOptionTitle}>{attachmentType === 'link' ? 'Link' : attachmentType === 'image' ? 'Image' : 'Video'}</Text><Text style={styles.showOptionMeta}>{attachmentType === 'video' ? 'Video URL or YouTube link' : attachmentType === 'image' ? 'Image URL' : 'Website link'}</Text></Pressable>)}
-            <Pressable accessibilityRole="button" onPress={() => setAttachmentDialogVisible(false)} style={styles.dialogSecondary}><Text style={styles.dialogSecondaryText}>Cancel</Text></Pressable>
-          </View></View>
-        </Modal>
+
         <Modal visible={showPickerVisible} transparent animationType="fade" onRequestClose={() => setShowPickerVisible(false)}>
           <View style={styles.attachmentBackdrop}><View style={styles.attachmentDialog}>
             <Text style={styles.dialogTitle}>Choose a show</Text>

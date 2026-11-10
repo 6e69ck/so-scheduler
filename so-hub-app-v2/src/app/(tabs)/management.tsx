@@ -4,11 +4,13 @@ import { useFocusEffect } from 'expo-router';
 import { Screen } from '../../components/ui';
 import { colors } from '../../components/theme';
 import { useHub } from '../../lib/hub-context';
+import { VectorIcon } from '../../components/vector-icon';
 import type { User } from '../../lib/data';
 
 const states: User['status'][] = ['active', 'inactive', 'suspended'];
 export default function ManagementScreen() {
   const hub = useHub();
+  const [legacyExpanded, setLegacyExpanded] = useState(false);
   const [users, setUsers] = useState<User[]>([]);
   const [selected, setSelected] = useState<User | null>(null);
   const [form, setForm] = useState<Partial<User>>({});
@@ -25,12 +27,16 @@ export default function ManagementScreen() {
     catch (error) { Alert.alert('Could not save user', error instanceof Error ? error.message : 'Try again.'); }
     finally { setSaving(false); }
   };
+  const userRow = (user: User) => <Pressable key={user.id} accessibilityRole="button" onPress={() => open(user)} style={styles.row}><View style={styles.rowText}><Text style={styles.name}>{user.displayName || user.fullName}</Text><Text style={styles.meta}>@{user.username} · {user.email}</Text></View><Text style={styles.edit}>Edit</Text></Pressable>;
   return <Screen>
     {loading ? <ActivityIndicator color={colors.accent} /> : null}
     {states.map((status) => {
       const group = users.filter((user) => (user.status === 'approved' ? 'active' : user.status === 'pending' ? 'inactive' : user.status === 'rejected' ? 'suspended' : user.status) === status);
+      const legacy = status === 'inactive' ? group.filter((user) => !!user.legacyImportId) : [];
+      const regular = status === 'inactive' ? group.filter((user) => !user.legacyImportId) : group;
       return <View key={status} style={styles.group}><Text style={styles.heading}>{status === 'active' ? 'Team members' : status === 'inactive' ? 'Waiting for approval' : 'Suspended'} <Text style={styles.count}>{group.length}</Text></Text>
-        {group.map((user) => <Pressable key={user.id} onPress={() => open(user)} style={styles.row}><View style={styles.rowText}><Text style={styles.name}>{user.displayName || user.fullName}</Text><Text style={styles.meta}>@{user.username} · {user.email}</Text></View><Text style={styles.edit}>Edit</Text></Pressable>)}
+        {regular.map(userRow)}
+        {legacy.length ? <View><Pressable accessibilityRole="button" accessibilityState={{ expanded: legacyExpanded }} onPress={() => setLegacyExpanded((value) => !value)} style={styles.row}><View style={styles.rowText}><Text style={styles.name}>Legacy accounts</Text><Text style={styles.meta}>{legacy.length} waiting for approval</Text></View><VectorIcon name={legacyExpanded ? 'up' : 'down'} color={colors.muted} size={18} /></Pressable>{legacyExpanded ? legacy.map(userRow) : null}</View> : null}
       </View>;
     })}
     <Modal visible={!!selected} animationType="slide" onRequestClose={() => setSelected(null)}>

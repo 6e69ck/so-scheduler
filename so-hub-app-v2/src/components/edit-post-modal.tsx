@@ -1,12 +1,13 @@
+import { AddAttachmentButton } from './add-attachment-button';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { Post, PostAttachment, RosterMember } from '../lib/data';
 import { colors } from './theme';
 import { VectorIcon } from './vector-icon';
 import { MentionTextInput } from './mention-text-input';
 
-export function EditPostModal({ post, visible, onClose, onSave, users }: { post: Post; visible: boolean; onClose: () => void; onSave: (patch: Pick<Post, 'title' | 'description' | 'body'> & { attachments: PostAttachment[] }) => Promise<void>; users: RosterMember[] }) {
+export function EditPostModal({ post, visible, onClose, onSave, onDelete, users }: { post: Post; visible: boolean; onClose: () => void; onDelete: () => Promise<void>; onSave: (patch: Pick<Post, 'title' | 'description' | 'body'> & { attachments: PostAttachment[] }) => Promise<void>; users: RosterMember[] }) {
   const [title, setTitle] = useState(post.title);
   const [description, setDescription] = useState(post.description);
   const [body, setBody] = useState(post.body);
@@ -28,6 +29,15 @@ export function EditPostModal({ post, visible, onClose, onSave, users }: { post:
     catch (caught) { setError(caught instanceof Error ? caught.message : 'Could not save post.'); }
     finally { setBusy(false); }
   }
+  function confirmDelete() {
+    Alert.alert('Delete post?', 'This permanently deletes the post and its notifications. Any linked show will remain.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete post', style: 'destructive', onPress: () => {
+        setBusy(true); setError('');
+        void onDelete().catch((caught) => setError(caught instanceof Error ? caught.message : 'Could not delete post.')).finally(() => setBusy(false));
+      } },
+    ]);
+  }
   return <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}><KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.header}><Text style={styles.headerTitle}>Edit post</Text><Pressable accessibilityRole="button" accessibilityLabel="Close editor" onPress={onClose} style={styles.close}><VectorIcon name="close" color={colors.text} /></Pressable></View>
@@ -37,12 +47,13 @@ export function EditPostModal({ post, visible, onClose, onSave, users }: { post:
         <Text style={styles.label}>Body (Markdown supported)</Text><MentionTextInput style={[styles.input, styles.multiline]} value={body} onChangeText={setBody} placeholder="Write the post" users={users} multiline />
         <Text style={styles.label}>Attachments</Text>
         {attachments.map((item, index) => <View key={`${index}-${item.type}`} style={styles.attachmentRow}>
-          <View style={styles.attachmentType}>{(['link', 'image', 'video'] as const).map((type) => <Pressable key={type} accessibilityRole="button" accessibilityLabel={`Set attachment ${index + 1} type to ${type}`} onPress={() => setAttachments((all) => all.map((attachment, current) => current === index ? { ...attachment, type } : attachment))} style={[styles.typeChoice, item.type === type && styles.typeSelected]}><Text style={[styles.typeText, item.type === type && styles.typeSelectedText]}>{type}</Text></Pressable>)}</View>
+          <Text style={styles.label}>{item.type === 'link' ? 'Link attachment' : item.type === 'image' ? 'Image attachment' : 'Video attachment'}</Text>
           <Field label={`Attachment ${index + 1} URL`} value={item.url} onChangeText={(url) => setAttachments((all) => all.map((attachment, current) => current === index ? { ...attachment, url } : attachment))} placeholder="https://…" />
           <Field label="Display name (optional)" value={item.title || ''} onChangeText={(title) => setAttachments((all) => all.map((attachment, current) => current === index ? { ...attachment, title } : attachment))} placeholder="Attachment name" />
           <Pressable accessibilityRole="button" onPress={() => setAttachments((all) => all.filter((_, current) => current !== index))} style={styles.removeAttachment}><Text style={styles.removeText}>Remove attachment</Text></Pressable>
         </View>)}
-        {attachments.length < 20 ? <Pressable accessibilityRole="button" onPress={() => setAttachments((all) => [...all, { type: 'link', url: '' }])} style={styles.addAttachment}><Text style={styles.addText}>Add attachment</Text></Pressable> : null}
+        {attachments.length < 20 ? <AddAttachmentButton disabled={busy} onAdd={(type) => setAttachments((all) => [...all, { type, url: '' }])} /> : null}
+        <Pressable accessibilityRole="button" disabled={busy} onPress={confirmDelete} style={[styles.deleteButton, busy && styles.disabled]}><Text style={styles.removeText}>Delete post</Text></Pressable>
         {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
       </ScrollView>
       <Pressable accessibilityRole="button" accessibilityLabel="Save post" disabled={busy} onPress={() => { void save(); }} style={[styles.saveFab, keyboardVisible && styles.saveFabCompact, busy && styles.disabled]}>
@@ -56,4 +67,4 @@ function Field({ label, ...props }: { label: string; value: string; onChangeText
   return <View style={styles.field}><Text style={styles.label}>{label}</Text><TextInput {...props} placeholderTextColor={colors.muted} style={[styles.input, props.multiline && styles.multiline]} textAlignVertical={props.multiline ? 'top' : 'center'} /></View>;
 }
 
-const styles = StyleSheet.create({ safe: { flex: 1, backgroundColor: colors.background }, header: { height: 52, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.panel, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line }, headerTitle: { color: colors.text, fontSize: 18, fontWeight: '600', flex: 1 }, close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }, content: { padding: 14, paddingBottom: 90 }, field: { marginBottom: 12 }, label: { color: colors.text, fontSize: 12, fontWeight: '600', marginBottom: 6 }, input: { minHeight: 46, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.panel, color: colors.text, borderRadius: 5, paddingHorizontal: 11, fontSize: 14 }, multiline: { minHeight: 190, paddingTop: 10, textAlignVertical: 'top' }, error: { color: colors.danger, fontSize: 13, marginBottom: 8 }, saveFab: { position: 'absolute', right: 20, bottom: 16, width: 56, height: 56, borderRadius: 28, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', elevation: 7, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 6, shadowOffset: { width: 0, height: 3 } }, saveFabCompact: { width: 44, height: 44, borderRadius: 22, right: 18, bottom: 10 }, disabled: { opacity: 0.55 }, attachmentRow: { borderWidth: 1, borderColor: colors.line, backgroundColor: colors.panel, padding: 10, marginBottom: 10, borderRadius: 5 }, attachmentType: { flexDirection: 'row', gap: 8, marginBottom: 10 }, typeChoice: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: 4, backgroundColor: colors.background }, typeSelected: { backgroundColor: colors.accent }, typeText: { color: colors.text, fontSize: 12 }, typeSelectedText: { color: colors.accentInk, fontWeight: '700' }, removeAttachment: { alignSelf: 'flex-start', paddingVertical: 8 }, removeText: { color: colors.danger, fontSize: 12 }, addAttachment: { minHeight: 42, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.accent, marginBottom: 12, borderRadius: 4 }, addText: { color: colors.accent, fontWeight: '600' } });
+const styles = StyleSheet.create({ safe: { flex: 1, backgroundColor: colors.background }, header: { height: 52, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.panel, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line }, headerTitle: { color: colors.text, fontSize: 18, fontWeight: '600', flex: 1 }, close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }, deleteButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.danger, borderRadius: 4, marginVertical: 12 }, content: { padding: 14, paddingBottom: 90 }, field: { marginBottom: 12 }, label: { color: colors.text, fontSize: 12, fontWeight: '600', marginBottom: 6 }, input: { minHeight: 46, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.panel, color: colors.text, borderRadius: 5, paddingHorizontal: 11, fontSize: 14 }, multiline: { minHeight: 190, paddingTop: 10, textAlignVertical: 'top' }, error: { color: colors.danger, fontSize: 13, marginBottom: 8 }, saveFab: { position: 'absolute', right: 20, bottom: 16, width: 56, height: 56, borderRadius: 28, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', elevation: 7, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 6, shadowOffset: { width: 0, height: 3 } }, saveFabCompact: { width: 44, height: 44, borderRadius: 22, right: 18, bottom: 10 }, disabled: { opacity: 0.55 }, attachmentRow: { borderWidth: 1, borderColor: colors.line, backgroundColor: colors.panel, padding: 10, marginBottom: 10, borderRadius: 5 }, attachmentType: { flexDirection: 'row', gap: 8, marginBottom: 10 }, typeChoice: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: 4, backgroundColor: colors.background }, typeSelected: { backgroundColor: colors.accent }, typeText: { color: colors.text, fontSize: 12 }, typeSelectedText: { color: colors.accentInk, fontWeight: '700' }, removeAttachment: { alignSelf: 'flex-start', paddingVertical: 8 }, removeText: { color: colors.danger, fontSize: 12 }, addAttachment: { minHeight: 42, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.accent, marginBottom: 12, borderRadius: 4 }, addText: { color: colors.accent, fontWeight: '600' } });

@@ -11,7 +11,7 @@ import { PostAttachmentPreview } from '../../components/post-attachment-preview'
 
 export default function PostDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { postDetails, updatePost, users, events, currentUser } = useHub();
+  const { postDetails, updatePost, deletePost, users, events, currentUser } = useHub();
   const [post, setPost] = useState<Post | null>(null);
   const [error, setError] = useState('');
   const [opening, setOpening] = useState(false);
@@ -64,7 +64,7 @@ export default function PostDetailsScreen() {
     </Modal>
     <View style={styles.author}><View style={styles.avatar}><Text style={styles.avatarText}>{author?.displayName.slice(0, 1).toUpperCase() || 'S'}</Text></View><Text style={styles.authorText}>Posted by {author?.displayName || 'Soaring Eagles'}</Text></View>
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-  </ScrollView>{currentUser.role === 'admin' ? <Pressable accessibilityRole="button" accessibilityLabel="Edit post" onPress={() => setEditVisible(true)} style={styles.editFab}><VectorIcon name="edit" color={colors.accentInk} size={21} /></Pressable> : null}<EditPostModal post={post} visible={editVisible} onClose={() => setEditVisible(false)} users={users} onSave={async (patch) => { const updated = await updatePost(post.id, patch); setPost(updated); }} /></View>;
+  </ScrollView>{currentUser.role === 'admin' ? <Pressable accessibilityRole="button" accessibilityLabel="Edit post" onPress={() => setEditVisible(true)} style={styles.editFab}><VectorIcon name="edit" color={colors.accentInk} size={21} /></Pressable> : null}<EditPostModal post={post} visible={editVisible} onClose={() => setEditVisible(false)} users={users} onDelete={async () => { await deletePost(post.id); setEditVisible(false); router.back(); }} onSave={async (patch) => { const updated = await updatePost(post.id, patch); setPost(updated); }} /></View>;
 }
 
 const styles = StyleSheet.create({

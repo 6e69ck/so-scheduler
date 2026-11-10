@@ -1,5 +1,9 @@
 # Native account lifecycle and Management
 
+[stated] (2026-11-10) Group legacy accounts together under Waiting for approval because they are likely to remain there.
+
+[observed] (2026-11-10) Imported inactive accounts are identified by their preserved `legacyImportId` and displayed in a collapsed Legacy accounts group below ordinary approval requests; expanding it retains access to individual user settings.
+
 [stated] (2026-11-10) Inactive users see “Please wait for admin approval” after login or registration; suspended users see “Your account has been suspended, please contact an admin if you believe this is incorrect.”
 
 [observed] (2026-11-10) The session restores identity through `/api/v2/auth/me` before requesting protected bootstrap data, and keeps a valid token for inactive or suspended accounts while rendering only the restricted-access screen.

@@ -392,6 +392,21 @@ export function createApp(store: DemoStore = createDemoStore()) {
     return post ? res.json({ post }) : res.status(404).json({ error: 'Post not found' });
   });
 
+  app.delete('/api/v2/posts/:id', async (req, res) => {
+    if (!await requireAdmin(req, res)) return;
+    if (isMongoActive()) {
+      const result = await PostModel.deleteOne({ id: req.params.id });
+      if (!result.deletedCount) return res.status(404).json({ error: 'Post not found' });
+      await NotificationModel.deleteMany({ postId: req.params.id });
+    } else {
+      const index = store.posts.findIndex((post) => post.id === req.params.id);
+      if (index < 0) return res.status(404).json({ error: 'Post not found' });
+      store.posts.splice(index, 1);
+      store.notifications = store.notifications.filter((item) => item.postId !== req.params.id);
+    }
+    return res.json({ success: true });
+  });
+
   app.patch('/api/v2/posts/:id', async (req, res) => {
     const editor = await requireAdmin(req, res);
     if (!editor) return;

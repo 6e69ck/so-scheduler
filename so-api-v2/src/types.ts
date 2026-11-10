@@ -17,6 +17,7 @@ export interface User {
   id: string;
   email: string;
   passwordHash?: string;
+  legacyImportId?: string;
   username: string;
   displayName: string;
   fullName: string;

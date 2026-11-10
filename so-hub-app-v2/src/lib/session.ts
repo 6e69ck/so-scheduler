@@ -111,6 +111,10 @@ export class HubSession {
   };
   postDetails = async (postId: string) => (await this.authorized<{ post: Post }>(`/posts/${encodeURIComponent(postId)}`, 'GET')).result.post;
   memberProfile = async (memberId: string) => (await this.authorized<{ user: MemberProfile }>(`/users/${encodeURIComponent(memberId)}/profile`, 'GET')).result.user;
+  deletePost = async (postId: string) => {
+    const { revision } = await this.authorized<{ success: boolean }>(`/posts/${encodeURIComponent(postId)}`, 'DELETE');
+    if (revision === this.revision && this.state.status === 'authenticated') this.update({ ...this.state, data: { ...this.state.data, posts: this.state.data.posts.filter((post) => post.id !== postId), notifications: this.state.data.notifications.filter((item) => item.postId !== postId) } });
+  };
   updatePost = async (postId: string, patch: Pick<Post, 'title' | 'description' | 'body'> & { attachments?: PostAttachment[] }) => {
     const { result, revision } = await this.authorized<{ post: Post }>(`/posts/${encodeURIComponent(postId)}`, 'PATCH', patch);
     if (revision === this.revision && this.state.status === 'authenticated') this.update({ ...this.state, data: { ...this.state.data, posts: this.state.data.posts.map((item) => item.id === postId ? result.post : item) } });

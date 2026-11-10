@@ -15,6 +15,7 @@ type HubContextValue = Bootstrap & {
   logout: () => Promise<void>; promptAuth: () => void;
   rsvp: (eventId: string, response: 'going' | 'no') => Promise<void>;
   createPost: (params: NewPost) => Promise<void>;
+  deletePost: (postId: string) => Promise<void>;
   postDetails: (postId: string) => Promise<Post>;
   memberProfile: (memberId: string) => Promise<MemberProfile>;
   updatePost: (postId: string, patch: Pick<Post, 'title' | 'description' | 'body'> & { attachments?: PostAttachment[] }) => Promise<Post>;
@@ -50,7 +51,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
       ...state.data, mode: 'api', token: state.token, isAuthenticated: true,
       login: session.login, register: session.register, logout: session.logout,
       promptAuth: () => { void session.logout(); }, rsvp: session.rsvp, createPost: session.createPost,
-      postDetails: session.postDetails, memberProfile: session.memberProfile, updatePost: session.updatePost, updateProfile: session.updateProfile,
+      deletePost: session.deletePost, postDetails: session.postDetails, memberProfile: session.memberProfile, updatePost: session.updatePost, updateProfile: session.updateProfile,
       getActiveShow: session.getActiveShow, listShows: session.listShows, refresh: session.refresh, markNotificationRead: session.markNotificationRead,
       registerPushToken: session.registerPushToken, removePushToken: session.removePushToken,
       eventDetails: session.eventDetails, createEvent: session.createEvent, updateEvent: session.updateEvent,
