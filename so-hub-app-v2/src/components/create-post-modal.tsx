@@ -1,6 +1,6 @@
 import { MediaAttachmentInput } from './media-attachment-input';
 import { AddAttachmentButton } from './add-attachment-button';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Keyboard,
@@ -20,8 +20,7 @@ import { CreateEventModal } from './create-event-modal';
 import { VectorIcon } from './vector-icon';
 import { MentionTextInput } from './mention-text-input';
 import type { Event, PostAttachment, RosterMember, Show } from '../lib/data';
-import { MarkdownToolbar, formatMarkdown, insertMarkdownLink, type MarkdownAction, type MarkdownSelection } from './markdown-toolbar';
-import { pickAndUpload } from '../lib/media-upload';
+import { PostBodyEditor } from './post-body-editor';
 
 const inlineImageTitle = '__inline_markdown_image__';
 
@@ -43,24 +42,18 @@ interface CreatePostModalProps {
 }
 
 export function CreatePostModal({ visible, onClose, onSubmit, users, events, shows }: CreatePostModalProps) {
-  const { createEvent, token } = useHub();
+  const { createEvent } = useHub();
   const [newShowVisible, setNewShowVisible] = useState(false);
   const [type, setType] = useState<'info' | 'event'>('info');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [body, setBody] = useState('');
-  const [bodySelection, setBodySelection] = useState<MarkdownSelection>({ start: 0, end: 0 });
-  const [bodyFocused, setBodyFocused] = useState(false);
-  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const [bodyEditorVisible, setBodyEditorVisible] = useState(false);
   const [uploadCount, setUploadCount] = useState(0);
   const uploadBusy = (busy: boolean) => setUploadCount((count) => Math.max(0, count + (busy ? 1 : -1)));
   const [attachments, setAttachments] = useState<PostAttachment[]>([]);
 
-  useEffect(() => {
-    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
-    const hide = Keyboard.addListener('keyboardDidHide', () => { setKeyboardVisible(false); setBodyFocused(false); });
-    return () => { show.remove(); hide.remove(); };
-  }, []);
+
 
   const [selectedShowId, setSelectedShowId] = useState('');
   const [showPickerVisible, setShowPickerVisible] = useState(false);
@@ -75,36 +68,6 @@ export function CreatePostModal({ visible, onClose, onSubmit, users, events, sho
     setAttachments([]);
     setSelectedShowId('');
     setError('');
-    setBodySelection({ start: 0, end: 0 });
-  }
-
-  function formatBody(action: MarkdownAction) {
-    const result = formatMarkdown(body, bodySelection, action);
-    setBody(result.value); setBodySelection(result.selection);
-  }
-  function addBodyLink(label: string, url: string) {
-    const result = insertMarkdownLink(body, bodySelection, label, url);
-    setBody(result.value); setBodySelection(result.selection);
-  }
-  async function insertImage() {
-    if (attachments.length >= 20) { setError('A post can have up to 20 attachments.'); return; }
-    uploadBusy(true);
-    setError('');
-    try {
-      const url = await pickAndUpload('image', token, new AbortController().signal);
-      if (!url) return;
-      const before = body.slice(0, bodySelection.start);
-      const after = body.slice(bodySelection.end);
-      const prefix = before && !before.endsWith('\n') ? '\n\n' : '';
-      const suffix = after && !after.startsWith('\n') ? '\n\n' : '';
-      const markdown = `![Image](${url})`;
-      const insertion = `${prefix}${markdown}${suffix}`;
-      const start = bodySelection.start + prefix.length;
-      setBody(`${before}${insertion}${after}`);
-      setBodySelection({ start: start + markdown.length, end: start + markdown.length });
-      setAttachments((all) => [...all, { type: 'image', url, title: inlineImageTitle }]);
-    } catch (caught) { setError(caught instanceof Error ? caught.message : 'Could not upload image.'); }
-    finally { uploadBusy(false); }
   }
 
   async function handlePublish() {
@@ -200,7 +163,7 @@ export function CreatePostModal({ visible, onClose, onSubmit, users, events, sho
           <MentionTextInput style={styles.input} placeholder="Brief preview of this post" value={description} onChangeText={setDescription} users={users} />
 
           <Text style={styles.label}>Body * (type @ to mention a user)</Text>
-          <MentionTextInput style={[styles.input, styles.textArea]} placeholder="Write the full post contents..." value={body} onChangeText={setBody} users={users} multiline numberOfLines={4} cursorSelection={bodySelection} onCursorSelectionChange={setBodySelection} onFocus={() => setBodyFocused(true)} onBlur={() => setBodyFocused(false)} />
+          <Pressable accessibilityRole="button" accessibilityLabel="Edit post body" onPress={() => { Keyboard.dismiss(); setBodyEditorVisible(true); }} style={[styles.input, { minHeight: 120, paddingVertical: 12 }]}><Text numberOfLines={6} style={{ color: body ? colors.text : colors.muted }}>{body || "Tap to write your post…"}</Text></Pressable>
 
           <Text style={styles.label}>Attachments</Text>
           {attachments.map((item, index) => ({ item, index })).filter(({ item }) => item.title !== inlineImageTitle).map(({ item, index }) => <View key={`attachment-${index}`} style={styles.attachmentRow}>
@@ -236,7 +199,7 @@ export function CreatePostModal({ visible, onClose, onSubmit, users, events, sho
           </Pressable>
         </ScrollView>
 
-        <MarkdownToolbar visible={keyboardVisible && bodyFocused} selectedText={body.slice(Math.min(bodySelection.start, bodySelection.end), Math.max(bodySelection.start, bodySelection.end))} onFormat={formatBody} onInsertLink={addBodyLink} onInsertImage={() => { void insertImage(); }} />
+        <PostBodyEditor visible={bodyEditorVisible} value={body} onChange={setBody} users={users} attachments={attachments} onImage={(image) => setAttachments((all) => [...all, image])} onClose={() => setBodyEditorVisible(false)} />
 
         <Modal visible={showPickerVisible} transparent animationType="fade" onRequestClose={() => setShowPickerVisible(false)}>
           <View style={styles.attachmentBackdrop}><View style={styles.attachmentDialog}>

@@ -5,3 +5,5 @@
 [observed] (2026-11-11) Inline images upload to R2, remain registered as post attachments for media retention, and render inside post details. The image attachment marker is hidden from the separate attachment list to avoid duplicate display.
 
 [observed] (2026-11-11) Depends on [Markdown and post attachments](markdown-and-attachments.md), [post composer and video embeds](post-composer-and-video-embeds.md), and [R2 media uploads](../so-api-v2/r2-media-uploads.md).
+
+[stated] (2026-11-11) Tapping the body opens a shared full-screen editor for more space. The formatting toolbar stays visible above the keyboard; Done returns the draft to the post form without publishing.

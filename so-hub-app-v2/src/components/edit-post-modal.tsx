@@ -7,58 +7,27 @@ import type { Post, PostAttachment, RosterMember } from '../lib/data';
 import { colors } from './theme';
 import { VectorIcon } from './vector-icon';
 import { MentionTextInput } from './mention-text-input';
-import { useHub } from '../lib/hub-context';
-import { pickAndUpload } from '../lib/media-upload';
-import { MarkdownToolbar, formatMarkdown, insertMarkdownLink, type MarkdownAction, type MarkdownSelection } from './markdown-toolbar';
+import { PostBodyEditor } from './post-body-editor';
 
 const inlineImageTitle = '__inline_markdown_image__';
 
 export function EditPostModal({ post, visible, onClose, onSave, onDelete, users }: { post: Post; visible: boolean; onClose: () => void; onDelete: () => Promise<void>; onSave: (patch: Pick<Post, 'title' | 'description' | 'body'> & { attachments: PostAttachment[] }) => Promise<void>; users: RosterMember[] }) {
-  const { token } = useHub();
   const [title, setTitle] = useState(post.title);
   const [description, setDescription] = useState(post.description);
   const [body, setBody] = useState(post.body);
-  const [bodySelection, setBodySelection] = useState<MarkdownSelection>({ start: post.body.length, end: post.body.length });
-  const [bodyFocused, setBodyFocused] = useState(false);
   const [uploadCount, setUploadCount] = useState(0);
   const uploadBusy = (busy: boolean) => setUploadCount((count) => Math.max(0, count + (busy ? 1 : -1)));
   const [attachments, setAttachments] = useState<PostAttachment[]>(post.attachments);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [bodyEditorVisible, setBodyEditorVisible] = useState(false);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
-  useEffect(() => { if (visible) { setTitle(post.title); setDescription(post.description); setBody(post.body); setBodySelection({ start: post.body.length, end: post.body.length }); setAttachments(post.attachments); setError(''); } }, [post, visible]);
+  useEffect(() => { if (visible) { setTitle(post.title); setDescription(post.description); setBody(post.body); setAttachments(post.attachments); setError(''); } }, [post, visible]);
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
-    const hide = Keyboard.addListener('keyboardDidHide', () => { setKeyboardVisible(false); setBodyFocused(false); });
+    const hide = Keyboard.addListener('keyboardDidHide', () => { setKeyboardVisible(false); });
     return () => { show.remove(); hide.remove(); };
   }, []);
-  function formatBody(action: MarkdownAction) {
-    const result = formatMarkdown(body, bodySelection, action);
-    setBody(result.value); setBodySelection(result.selection);
-  }
-  function addBodyLink(label: string, url: string) {
-    const result = insertMarkdownLink(body, bodySelection, label, url);
-    setBody(result.value); setBodySelection(result.selection);
-  }
-  async function insertImage() {
-    if (attachments.length >= 20) { setError('A post can have up to 20 attachments.'); return; }
-    uploadBusy(true); setError('');
-    try {
-      const url = await pickAndUpload('image', token, new AbortController().signal);
-      if (!url) return;
-      const before = body.slice(0, bodySelection.start);
-      const after = body.slice(bodySelection.end);
-      const prefix = before && !before.endsWith('\n') ? '\n\n' : '';
-      const suffix = after && !after.startsWith('\n') ? '\n\n' : '';
-      const markdown = `![Image](${url})`;
-      const insertion = `${prefix}${markdown}${suffix}`;
-      const start = bodySelection.start + prefix.length;
-      setBody(`${before}${insertion}${after}`);
-      setBodySelection({ start: start + markdown.length, end: start + markdown.length });
-      setAttachments((all) => [...all, { type: 'image', url, title: inlineImageTitle }]);
-    } catch (caught) { setError(caught instanceof Error ? caught.message : 'Could not upload image.'); }
-    finally { uploadBusy(false); }
-  }
   async function save() {
     if (uploadCount) { setError('Wait for uploads to finish.'); return; }
     if (!title.trim() || !body.trim()) { setError('Title and body are required.'); return; }
@@ -83,7 +52,7 @@ export function EditPostModal({ post, visible, onClose, onSave, onDelete, users 
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Field label="Title" value={title} onChangeText={setTitle} placeholder="Post title" />
         <Text style={styles.label}>Short description</Text><MentionTextInput style={styles.input} value={description} onChangeText={setDescription} placeholder="Optional summary" users={users} />
-        <Text style={styles.label}>Body</Text><MentionTextInput style={[styles.input, styles.multiline]} value={body} onChangeText={setBody} placeholder="Write the post" users={users} multiline cursorSelection={bodySelection} onCursorSelectionChange={setBodySelection} onFocus={() => setBodyFocused(true)} onBlur={() => setBodyFocused(false)} />
+        <Text style={styles.label}>Body</Text><Pressable accessibilityRole="button" accessibilityLabel="Edit post body" onPress={() => { Keyboard.dismiss(); setBodyEditorVisible(true); }} style={[styles.input, { minHeight: 120, paddingVertical: 12 }]}><Text numberOfLines={6} style={{ color: body ? colors.text : colors.muted }}>{body || "Tap to write your post…"}</Text></Pressable>
         <Text style={styles.label}>Attachments</Text>
         {attachments.map((item, index) => ({ item, index })).filter(({ item }) => item.title !== inlineImageTitle).map(({ item, index }) => <View key={`${index}-${item.type}`} style={styles.attachmentRow}>
           <Text style={styles.label}>{item.type === 'link' ? 'Link attachment' : item.type === 'image' ? 'Image attachment' : 'Video attachment'}</Text>
@@ -95,7 +64,7 @@ export function EditPostModal({ post, visible, onClose, onSave, onDelete, users 
         <Pressable accessibilityRole="button" disabled={busy || uploadCount > 0} onPress={confirmDelete} style={[styles.deleteButton, busy && styles.disabled]}><Text style={styles.removeText}>Delete post</Text></Pressable>
         {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
       </ScrollView>
-      <MarkdownToolbar visible={keyboardVisible && bodyFocused} selectedText={body.slice(Math.min(bodySelection.start, bodySelection.end), Math.max(bodySelection.start, bodySelection.end))} onFormat={formatBody} onInsertLink={addBodyLink} onInsertImage={() => { void insertImage(); }} />
+        <PostBodyEditor visible={bodyEditorVisible} value={body} onChange={setBody} users={users} attachments={attachments} onImage={(image) => setAttachments((all) => [...all, image])} onClose={() => setBodyEditorVisible(false)} />
       <Pressable accessibilityRole="button" accessibilityLabel="Save post" disabled={busy || uploadCount > 0} onPress={() => { void save(); }} style={[styles.saveFab, keyboardVisible && styles.saveFabCompact, busy && styles.disabled]}>
         {busy ? <ActivityIndicator color={colors.accentInk} size="small" /> : <VectorIcon name="save" color={colors.accentInk} size={keyboardVisible ? 19 : 22} />}
       </Pressable>

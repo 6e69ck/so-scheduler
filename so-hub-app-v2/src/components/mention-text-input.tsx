@@ -6,7 +6,7 @@ import { colors } from './theme';
 type Selection = { start: number; end: number };
 type Suggestion = { id: string; username: string; displayName: string };
 
-export function MentionTextInput({ value, onChangeText, users, placeholder, multiline = false, numberOfLines, style, cursorSelection, onCursorSelectionChange, onFocus, onBlur }: {
+export function MentionTextInput({ value, onChangeText, users, placeholder, multiline = false, numberOfLines, style, cursorSelection, onCursorSelectionChange, onFocus, onBlur, autoFocus, editable }: {
   value: string;
   onChangeText: (value: string) => void;
   users: RosterMember[];
@@ -18,6 +18,8 @@ export function MentionTextInput({ value, onChangeText, users, placeholder, mult
   onCursorSelectionChange?: (selection: Selection) => void;
   onFocus?: () => void;
   onBlur?: () => void;
+  autoFocus?: boolean;
+  editable?: boolean;
 }) {
   const [selection, setSelection] = useState<Selection>({ start: value.length, end: value.length });
   const query = useMemo(() => {
@@ -54,7 +56,7 @@ export function MentionTextInput({ value, onChangeText, users, placeholder, mult
         <Text numberOfLines={1} style={styles.name}>{item.displayName}</Text><Text style={styles.username}>@{item.username}</Text>
       </Pressable>)}
     </View> : null}
-    <TextInput value={value} onChangeText={(text) => { onChangeText(text); }} onSelectionChange={(event) => { setSelection(event.nativeEvent.selection); onCursorSelectionChange?.(event.nativeEvent.selection); }} selection={activeSelection} onFocus={onFocus} onBlur={onBlur} placeholder={placeholder} placeholderTextColor={colors.muted} multiline={multiline} numberOfLines={numberOfLines} style={style} textAlignVertical={multiline ? 'top' : 'center'} autoCapitalize="none" autoCorrect={false} />
+    <TextInput editable={editable} autoFocus={autoFocus} value={value} onChangeText={(text) => { onChangeText(text); }} onSelectionChange={(event) => { setSelection(event.nativeEvent.selection); onCursorSelectionChange?.(event.nativeEvent.selection); }} selection={activeSelection} onFocus={onFocus} onBlur={onBlur} placeholder={placeholder} placeholderTextColor={colors.muted} multiline={multiline} numberOfLines={numberOfLines} style={style} textAlignVertical={multiline ? 'top' : 'center'} autoCapitalize="none" autoCorrect={false} />
   </View>;
 }
 
