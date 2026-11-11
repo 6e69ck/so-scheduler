@@ -76,7 +76,8 @@ export function PostCard({ post }: { post: Post }) {
 function PostBodyPreview({ value }: { value: string }) {
   return <Text style={styles.postBody}>{value.split(/\r?\n/).map((line, index) => {
     const heading = /^(#{1,6})\s+(.+)$/.exec(line);
-    return <Text key={index}>{index ? '\n' : ''}{heading ? <Text style={styles.postBodyHeading}>{heading[2]}</Text> : line}</Text>;
+    const image = /^!\[([^\]]*)\]\([^\s)]+\)$/.exec(line);
+    return <Text key={index}>{index ? '\n' : ''}{heading ? <Text style={styles.postBodyHeading}>{heading[2]}</Text> : image ? `[${image[1] || 'Image'}]` : line}</Text>;
   })}</Text>;
 }
 

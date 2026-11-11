@@ -22,6 +22,8 @@ Routing only. Consult at most five linked sources for a task; verify repository 
 
 - **Join shows from event posts** → [Post show RSVPs](memory/projects/so-hub-app-v2/post-show-rsvp.md); trigger words: Going, No, feed RSVP, join from post, event post response.
 
+- **Mobile rich post editing** → [Rich post editor](memory/projects/so-hub-app-v2/rich-post-editor.md); trigger words: formatting toolbar, bold, italic, underline, heading, hyperlink, inline image, keyboard editor.
+
 - **Confirmed post deletion** → [Post deletion](memory/projects/so-api-v2/post-deletion.md); trigger words: delete post, remove post, confirmation, linked show preservation.
 - **Attachment menu above button** → [Attachment type menu](memory/projects/so-hub-app-v2/attachment-type-menu.md); trigger words: add attachment, Link Image Video, anchored popup.
 - **Database connection failure handling** → [API behavior](memory/projects/so-api-v2/connection-failures.md) and [native recovery](memory/projects/so-hub-app-v2/connection-recovery.md); trigger words: Can't reach server, MongoDB unavailable, connection failure, retry session, preserve login.

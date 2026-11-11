@@ -1,0 +1,7 @@
+# Mobile rich post editor
+
+[stated] (2026-11-11) Post creation and editing provide a keyboard toolbar for bold, italic, underline, H1–H5, hyperlinks, and inline image insertion while storing the body as Markdown.
+
+[observed] (2026-11-11) Inline images upload to R2, remain registered as post attachments for media retention, and render inside post details. The image attachment marker is hidden from the separate attachment list to avoid duplicate display.
+
+[observed] (2026-11-11) Depends on [Markdown and post attachments](markdown-and-attachments.md), [post composer and video embeds](post-composer-and-video-embeds.md), and [R2 media uploads](../so-api-v2/r2-media-uploads.md).

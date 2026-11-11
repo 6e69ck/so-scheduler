@@ -6,7 +6,7 @@ import { colors } from './theme';
 type Selection = { start: number; end: number };
 type Suggestion = { id: string; username: string; displayName: string };
 
-export function MentionTextInput({ value, onChangeText, users, placeholder, multiline = false, numberOfLines, style }: {
+export function MentionTextInput({ value, onChangeText, users, placeholder, multiline = false, numberOfLines, style, cursorSelection, onCursorSelectionChange, onFocus, onBlur }: {
   value: string;
   onChangeText: (value: string) => void;
   users: RosterMember[];
@@ -14,6 +14,10 @@ export function MentionTextInput({ value, onChangeText, users, placeholder, mult
   multiline?: boolean;
   numberOfLines?: number;
   style: StyleProp<TextStyle>;
+  cursorSelection?: Selection;
+  onCursorSelectionChange?: (selection: Selection) => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
 }) {
   const [selection, setSelection] = useState<Selection>({ start: value.length, end: value.length });
   const query = useMemo(() => {
@@ -40,15 +44,17 @@ export function MentionTextInput({ value, onChangeText, users, placeholder, mult
     const caret = query.start + token.length;
     onChangeText(next);
     setSelection({ start: caret, end: caret });
+    onCursorSelectionChange?.({ start: caret, end: caret });
   }
 
+  const activeSelection = cursorSelection ?? selection;
   return <View style={styles.field}>
     {query && suggestions.length ? <View accessibilityRole="list" style={styles.suggestions}>
       {suggestions.map((item) => <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`Mention ${item.displayName}, username ${item.username}`} onPress={() => choose(item)} style={styles.suggestion}>
         <Text numberOfLines={1} style={styles.name}>{item.displayName}</Text><Text style={styles.username}>@{item.username}</Text>
       </Pressable>)}
     </View> : null}
-    <TextInput value={value} onChangeText={(text) => { onChangeText(text); setSelection({ start: text.length, end: text.length }); }} onSelectionChange={(event) => setSelection(event.nativeEvent.selection)} selection={selection} placeholder={placeholder} placeholderTextColor={colors.muted} multiline={multiline} numberOfLines={numberOfLines} style={style} textAlignVertical={multiline ? 'top' : 'center'} autoCapitalize="none" autoCorrect={false} />
+    <TextInput value={value} onChangeText={(text) => { onChangeText(text); }} onSelectionChange={(event) => { setSelection(event.nativeEvent.selection); onCursorSelectionChange?.(event.nativeEvent.selection); }} selection={activeSelection} onFocus={onFocus} onBlur={onBlur} placeholder={placeholder} placeholderTextColor={colors.muted} multiline={multiline} numberOfLines={numberOfLines} style={style} textAlignVertical={multiline ? 'top' : 'center'} autoCapitalize="none" autoCorrect={false} />
   </View>;
 }
 
