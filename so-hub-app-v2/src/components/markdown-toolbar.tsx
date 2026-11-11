@@ -3,41 +3,6 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 
 import { colors } from './theme';
 
 export type MarkdownAction = 'bold' | 'italic' | 'underline' | 'h1' | 'h2' | 'h3' | 'h4' | 'h5';
-export type MarkdownSelection = { start: number; end: number };
-
-export function formatMarkdown(value: string, selection: MarkdownSelection, action: MarkdownAction) {
-  const start = Math.min(selection.start, selection.end);
-  const end = Math.max(selection.start, selection.end);
-  if (action.startsWith('h')) {
-    const lineStart = value.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
-    const lineEndIndex = value.indexOf('\n', start);
-    const lineEnd = lineEndIndex < 0 ? value.length : lineEndIndex;
-    const line = value.slice(lineStart, lineEnd);
-    const content = line.replace(/^#{1,5}\s+/, '');
-    const prefix = `${'#'.repeat(Number(action[1]))} `;
-    const next = `${value.slice(0, lineStart)}${prefix}${content}${value.slice(lineEnd)}`;
-    const cursor = lineStart + prefix.length + Math.max(0, start - lineStart - (line.length - content.length));
-    return { value: next, selection: { start: cursor, end: cursor } };
-  }
-  const wrap = action === 'bold' ? ['**', '**'] : action === 'italic' ? ['*', '*'] : ['<u>', '</u>'];
-  const selected = value.slice(start, end);
-  const placeholder = selected || (action === 'bold' ? 'bold text' : action === 'italic' ? 'italic text' : 'underlined text');
-  const token = `${wrap[0]}${placeholder}${wrap[1]}`;
-  const next = `${value.slice(0, start)}${token}${value.slice(end)}`;
-  const cursor = start + token.length - (selected ? 0 : wrap[1].length);
-  return { value: next, selection: { start: cursor, end: cursor } };
-}
-
-export function insertMarkdownLink(value: string, selection: MarkdownSelection, label: string, url: string) {
-  const start = Math.min(selection.start, selection.end);
-  const end = Math.max(selection.start, selection.end);
-  const safeUrl = /^https?:\/\//i.test(url) ? url : `https://${url}`;
-  const token = `[${label}](${safeUrl})`;
-  const next = `${value.slice(0, start)}${token}${value.slice(end)}`;
-  const cursor = start + token.length;
-  return { value: next, selection: { start: cursor, end: cursor } };
-}
-
 export function MarkdownToolbar({ visible, selectedText, onFormat, onInsertLink, onInsertImage }: {
   visible: boolean;
   selectedText: string;

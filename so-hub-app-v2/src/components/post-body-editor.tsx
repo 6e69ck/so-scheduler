@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Keyboard, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { PostAttachment, RosterMember } from '../lib/data';
 import { useHub } from '../lib/hub-context';
-import { pickAndUpload } from '../lib/media-upload';
-import { MentionTextInput } from './mention-text-input';
-import { MarkdownToolbar, formatMarkdown, insertMarkdownLink, type MarkdownSelection } from './markdown-toolbar';
+import { pickAndUpload, resolveUploadedMedia } from '../lib/media-upload';
+import { WebView } from 'react-native-webview';
+import { visualPostDocument } from './visual-post-document';
+import { MarkdownToolbar } from './markdown-toolbar';
 import { colors } from './theme';
 import { VectorIcon } from './vector-icon';
 
@@ -20,7 +21,9 @@ export function PostBodyEditor({ visible, value, onChange, users, attachments, o
   const controller = useRef<AbortController | null>(null);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [overlap, setOverlap] = useState(0);
-  const [selection, setSelection] = useState<MarkdownSelection>({ start: value.length, end: value.length });
+  const web = useRef<WebView<{}>>(null);
+  const [selectedText, setSelectedText] = useState('');
+  const [documentHtml, setDocumentHtml] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const measureKeyboard = () => root.current?.measureInWindow((_x, y, _width, height) => {
@@ -31,9 +34,18 @@ export function PostBodyEditor({ visible, value, onChange, users, attachments, o
     const hide = Keyboard.addListener('keyboardDidHide', () => { keyboardTop.current = null; setKeyboardOpen(false); setOverlap(0); });
     return () => { show.remove(); hide.remove(); controller.current?.abort(); };
   }, []);
-  useEffect(() => { if (visible) { setSelection({ start: value.length, end: value.length }); setError(''); } }, [visible]);
-  function close() { if (!busy) { Keyboard.dismiss(); onClose(); } }
-  function apply(result: { value: string; selection: MarkdownSelection }) { if (busy) return; onChange(result.value); setSelection(result.selection); }
+  useEffect(() => { if (visible) { setDocumentHtml(visualPostDocument(value, users)); setError(''); } }, [visible]);
+  function command(name: string, payload?: unknown) {
+    web.current?.injectJavaScript(`window.editorCommand(${JSON.stringify(name)}, ${JSON.stringify(payload ?? null)}); true;`);
+  }
+  function close() { if (!busy) command('flush'); }
+  async function resolveImages() {
+    const sources = [...new Set(Array.from(value.matchAll(/!\[[^\]]*\]\((r2:\/\/[^)]+)\)/g), (match) => match[1]!))];
+    await Promise.allSettled(sources.map(async (source) => {
+      const url = await resolveUploadedMedia(source, token);
+      command('resolve', { source, url });
+    }));
+  }
   async function image() {
     if (busy) return;
     if (attachments.length >= 20) { setError('A post can have up to 20 attachments.'); return; }
@@ -42,10 +54,8 @@ export function PostBodyEditor({ visible, value, onChange, users, attachments, o
     try {
       const url = await pickAndUpload('image', token, abort.signal);
       if (!url) return;
-      const start = Math.min(selection.start, selection.end), end = Math.max(selection.start, selection.end);
-      const insertion = `\n\n![Image](${url})\n\n`;
-      onChange(value.slice(0, start) + insertion + value.slice(end));
-      setSelection({ start: start + insertion.length, end: start + insertion.length });
+      const resolved = await resolveUploadedMedia(url, token);
+      command('image', { source: url, url: resolved });
       onImage({ type: 'image', url, title: '__inline_markdown_image__' });
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Could not upload image.'); }
     finally { controller.current = null; setBusy(false); }
@@ -58,13 +68,19 @@ export function PostBodyEditor({ visible, value, onChange, users, attachments, o
           <Text style={styles.title}>Post body</Text>
           <Pressable accessibilityRole="button" onPress={close} disabled={busy} style={styles.done}><Text style={styles.doneText}>Done</Text></Pressable>
         </View>
-        <ScrollView keyboardShouldPersistTaps="always" contentContainerStyle={styles.content}>
-          <MentionTextInput editable={!busy} autoFocus value={value} onChangeText={onChange} users={users} placeholder="Write your post…" multiline style={styles.input} cursorSelection={selection} onCursorSelectionChange={setSelection} />
-        </ScrollView>
+        {visible && documentHtml ? <WebView<{}> ref={web} style={{ flex: 1, backgroundColor: colors.background }} source={{ html: documentHtml }} originWhitelist={['*']} javaScriptEnabled hideKeyboardAccessoryView keyboardDisplayRequiresUserAction={false} onShouldStartLoadWithRequest={(request) => request.url === 'about:blank'} onMessage={(event) => {
+          try {
+            const message = JSON.parse(event.nativeEvent.data);
+            if (message.type === 'change') onChange(message.markdown);
+            if (message.type === 'selection') setSelectedText(message.text);
+            if (message.type === 'ready') void resolveImages();
+            if (message.type === 'done') { onChange(message.markdown); Keyboard.dismiss(); onClose(); }
+          } catch { setError('Could not read the editor content.'); }
+        }} /> : <View style={{ flex: 1 }} />}
         {busy ? <View style={styles.status}><ActivityIndicator color={colors.accent} /><Text style={styles.note}>Uploading image…</Text></View> : null}
         {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
         <View style={{ paddingBottom: keyboardOpen ? 0 : insets.bottom }}>
-          <MarkdownToolbar visible selectedText={value.slice(selection.start, selection.end)} onFormat={(action) => apply(formatMarkdown(value, selection, action))} onInsertLink={(label, url) => apply(insertMarkdownLink(value, selection, label, url))} onInsertImage={() => { void image(); }} />
+          <MarkdownToolbar visible selectedText={selectedText} onFormat={(action) => { if (!busy) command('format', action); }} onInsertLink={(label, url) => { if (!busy) command('link', { label, url: /^https?:\/\//i.test(url) ? url : `https://${url}` }); }} onInsertImage={() => { void image(); }} />
         </View>
       </SafeAreaView>
     </View>
