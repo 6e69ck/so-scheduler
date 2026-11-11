@@ -6,6 +6,8 @@
 
 [observed] (2026-11-10) Feed posts and post details share the header. Creation date remains below the author name; editor identity remains stored but is omitted from the compact indicator.
 
+[stated] (2026-11-11) Post creation timestamps show `at <time>` for posts from today, `yesterday` for the previous calendar day, then compact relative ages such as `2d ago`, `1w ago`, `1mo ago`, or `1y ago`.
+
 [stated] (2026-11-10) Reduce the gap between overlapping attendee photos and the going count.
 
 [observed] (2026-11-10) The native attendee summary uses a three-point gap.

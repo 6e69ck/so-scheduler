@@ -4,6 +4,23 @@ import { useHub } from '../lib/hub-context';
 import { UserAvatar } from './user-avatar';
 import { colors } from './theme';
 
+function postTimeLabel(iso: string, now = new Date()) {
+  const created = new Date(iso);
+  if (Number.isNaN(created.getTime())) return '';
+
+  const createdDay = new Date(created.getFullYear(), created.getMonth(), created.getDate());
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const dayDiff = Math.round((today.getTime() - createdDay.getTime()) / 86_400_000);
+
+  if (dayDiff === 0) return `at ${created.toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' }).toLowerCase()}`;
+  if (dayDiff === 1) return 'yesterday';
+  if (dayDiff > 1 && dayDiff < 7) return `${dayDiff}d ago`;
+  if (dayDiff >= 7 && dayDiff < 30) return `${Math.floor(dayDiff / 7)}w ago`;
+  if (dayDiff >= 30 && dayDiff < 365) return `${Math.floor(dayDiff / 30)}mo ago`;
+  if (dayDiff >= 365) return `${Math.floor(dayDiff / 365)}y ago`;
+  return created.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' });
+}
+
 export function PostHeader({ post }: { post: Post }) {
   const { users, currentUser } = useHub();
   const author = post.authorId === currentUser.id ? currentUser : users.find((user) => user.id === post.authorId);
@@ -16,7 +33,7 @@ export function PostHeader({ post }: { post: Post }) {
       <UserAvatar userId={post.authorId} name={name} size={28} />
       <View style={styles.identity}>
         <Text style={styles.name}>{name}{editedLabel ? <Text style={styles.edited}> (edited {editedLabel})</Text> : null}</Text>
-        <Text style={styles.date}>{new Date(post.createdAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}</Text>
+        <Text style={styles.date}>{postTimeLabel(post.createdAt)}</Text>
       </View>
     </View>
     <Text style={styles.type}>{post.type === 'event' ? 'Event' : 'Info'}</Text>
