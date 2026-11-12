@@ -6,7 +6,7 @@ import { useHub } from '../lib/hub-context';
 import { pickAndUpload, resolveUploadedMedia } from '../lib/media-upload';
 import { WebView } from 'react-native-webview';
 import { visualPostDocument } from './visual-post-document';
-import { MarkdownToolbar } from './markdown-toolbar';
+import { MarkdownToolbar, type ActiveFormats } from './markdown-toolbar';
 import { colors } from './theme';
 import { VectorIcon } from './vector-icon';
 
@@ -22,6 +22,7 @@ export function PostBodyEditor({ visible, value, onChange, users, attachments, o
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [overlap, setOverlap] = useState(0);
   const web = useRef<WebView<{}>>(null);
+  const [activeFormats, setActiveFormats] = useState<ActiveFormats>({});
   const [selectedText, setSelectedText] = useState('');
   const [documentHtml, setDocumentHtml] = useState('');
   const [busy, setBusy] = useState(false);
@@ -72,7 +73,7 @@ export function PostBodyEditor({ visible, value, onChange, users, attachments, o
           try {
             const message = JSON.parse(event.nativeEvent.data);
             if (message.type === 'change') onChange(message.markdown);
-            if (message.type === 'selection') setSelectedText(message.text);
+            if (message.type === 'selection') { setSelectedText(message.text); setActiveFormats(message.formats || {}); }
             if (message.type === 'ready') void resolveImages();
             if (message.type === 'done') { onChange(message.markdown); Keyboard.dismiss(); onClose(); }
           } catch { setError('Could not read the editor content.'); }
@@ -80,7 +81,7 @@ export function PostBodyEditor({ visible, value, onChange, users, attachments, o
         {busy ? <View style={styles.status}><ActivityIndicator color={colors.accent} /><Text style={styles.note}>Uploading image…</Text></View> : null}
         {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
         <View style={{ paddingBottom: keyboardOpen ? 0 : insets.bottom }}>
-          <MarkdownToolbar visible selectedText={selectedText} onFormat={(action) => { if (!busy) command('format', action); }} onInsertLink={(label, url) => { if (!busy) command('link', { label, url: /^https?:\/\//i.test(url) ? url : `https://${url}` }); }} onInsertImage={() => { void image(); }} />
+          <MarkdownToolbar visible activeFormats={activeFormats} selectedText={selectedText} onFormat={(action) => { if (!busy) command('format', action); }} onInsertLink={(label, url) => { if (!busy) command('link', { label, url: /^https?:\/\//i.test(url) ? url : `https://${url}` }); }} onInsertImage={() => { void image(); }} />
         </View>
       </SafeAreaView>
     </View>

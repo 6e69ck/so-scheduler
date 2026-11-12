@@ -9,3 +9,7 @@
 [stated] (2026-11-11) Tapping the body opens a shared full-screen editor for more space. The formatting toolbar stays visible above the keyboard; Done returns the draft to the post form without publishing.
 
 [stated] (2026-11-11) Editing must display formatted rich text directly; Markdown is the internal storage format and must not appear as editing syntax.
+
+[stated] (2026-11-12) Use compact line spacing; Enter inserts a single line break, while a toolbar action inserts paragraphs. Consolidate headings into an H menu above the toolbar.
+
+[stated] (2026-11-12) Highlight each toolbar style only when it applies throughout the selected text; mixed selections are not active.

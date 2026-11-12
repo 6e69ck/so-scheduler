@@ -2,14 +2,17 @@ import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors } from './theme';
 
-export type MarkdownAction = 'bold' | 'italic' | 'underline' | 'h1' | 'h2' | 'h3' | 'h4' | 'h5';
-export function MarkdownToolbar({ visible, selectedText, onFormat, onInsertLink, onInsertImage }: {
+export type MarkdownAction = 'bold' | 'italic' | 'underline' | 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'paragraph';
+export type ActiveFormats = Partial<Record<MarkdownAction | 'link', boolean>>;
+export function MarkdownToolbar({ visible, selectedText, activeFormats = {}, onFormat, onInsertLink, onInsertImage }: {
   visible: boolean;
   selectedText: string;
+  activeFormats?: ActiveFormats;
   onFormat: (action: MarkdownAction) => void;
   onInsertLink: (label: string, url: string) => void;
   onInsertImage: () => void;
 }) {
+  const [headingsOpen, setHeadingsOpen] = useState(false);
   const [linkDialog, setLinkDialog] = useState(false);
   const [label, setLabel] = useState('');
   const [url, setUrl] = useState('');
@@ -23,12 +26,16 @@ export function MarkdownToolbar({ visible, selectedText, onFormat, onInsertLink,
 
   return <>
     <View style={styles.dock}>
+      {headingsOpen ? <View accessibilityRole="menu" style={styles.headingMenu}>
+        {(['h1', 'h2', 'h3', 'h4', 'h5'] as const).map((heading) => <Pressable key={heading} accessibilityRole="button" accessibilityState={{ selected: !!activeFormats[heading] }} onPress={() => { onFormat(heading); setHeadingsOpen(false); }} style={[styles.headingOption, activeFormats[heading] && styles.activeTool]}><Text style={[styles.toolText, activeFormats[heading] && styles.activeText]}>Heading {heading[1]}</Text></Pressable>)}
+      </View> : null}
       <ScrollView horizontal keyboardShouldPersistTaps="always" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.actions}>
-        <Tool label="B" accessibilityLabel="Bold" onPress={() => onFormat('bold')} textStyle={styles.bold} />
-        <Tool label="I" accessibilityLabel="Italic" onPress={() => onFormat('italic')} textStyle={styles.italic} />
-        <Tool label="U" accessibilityLabel="Underline" onPress={() => onFormat('underline')} textStyle={styles.underline} />
-        {(['h1', 'h2', 'h3', 'h4', 'h5'] as const).map((heading) => <Tool key={heading} label={heading.toUpperCase()} accessibilityLabel={`Heading ${heading[1]}`} onPress={() => onFormat(heading)} />)}
-        <Tool label="Link" accessibilityLabel="Insert hyperlink" onPress={openLink} />
+        <Tool label="B" accessibilityLabel="Bold" active={!!activeFormats.bold} onPress={() => onFormat('bold')} textStyle={styles.bold} />
+        <Tool label="I" accessibilityLabel="Italic" active={!!activeFormats.italic} onPress={() => onFormat('italic')} textStyle={styles.italic} />
+        <Tool label="U" accessibilityLabel="Underline" active={!!activeFormats.underline} onPress={() => onFormat('underline')} textStyle={styles.underline} />
+        <Tool label="H" accessibilityLabel="Heading options" active={headingsOpen || ['h1', 'h2', 'h3', 'h4', 'h5'].some((heading) => activeFormats[heading as MarkdownAction])} onPress={() => setHeadingsOpen((open) => !open)} />
+        <Tool label="Break" accessibilityLabel="Insert paragraph break" onPress={() => onFormat('paragraph')} />
+        <Tool active={!!activeFormats.link} label="Link" accessibilityLabel="Insert hyperlink" onPress={openLink} />
         <Tool label="Image" accessibilityLabel="Insert image" onPress={onInsertImage} />
       </ScrollView>
     </View>
@@ -46,12 +53,13 @@ export function MarkdownToolbar({ visible, selectedText, onFormat, onInsertLink,
   </>;
 }
 
-function Tool({ label, accessibilityLabel, onPress, textStyle }: { label: string; accessibilityLabel: string; onPress: () => void; textStyle?: object }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} style={styles.tool}><Text style={[styles.toolText, textStyle]}>{label}</Text></Pressable>;
+function Tool({ label, accessibilityLabel, onPress, textStyle, active = false }: { label: string; accessibilityLabel: string; onPress: () => void; textStyle?: object; active?: boolean }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{ selected: active }} onPress={onPress} style={[styles.tool, active && styles.activeTool]}><Text style={[styles.toolText, textStyle, active && styles.activeText]}>{label}</Text></Pressable>;
 }
 
 const styles = StyleSheet.create({
   dock: { minHeight: 46, backgroundColor: colors.panel, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
+  headingMenu: { width: 180, marginLeft: 8, marginVertical: 6, borderWidth: 1, borderColor: colors.line, borderRadius: 5, backgroundColor: colors.panelAlt, padding: 4 }, headingOption: { minHeight: 36, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 3 }, activeTool: { backgroundColor: colors.accent }, activeText: { color: colors.accentInk },
   actions: { alignItems: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 5 },
   tool: { height: 34, minWidth: 38, paddingHorizontal: 8, borderRadius: 4, backgroundColor: colors.panelAlt, alignItems: 'center', justifyContent: 'center' },
   toolText: { color: colors.text, fontSize: 13, fontWeight: '600' }, bold: { fontWeight: '900' }, italic: { fontStyle: 'italic' }, underline: { textDecorationLine: 'underline' },
