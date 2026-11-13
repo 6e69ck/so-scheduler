@@ -1,3 +1,4 @@
+import { r2UploadCollection } from '../../scripts/r2-config.cjs';
 import { analyzeReceipt, receiptAnalysisConfigured } from './receipt-analysis.js';
 import { randomUUID } from 'node:crypto';
 import mongoose from 'mongoose';
@@ -39,11 +40,11 @@ export function registerReceiptRoutes(app: Express, guards: {
         db.collection('receipts').createIndex({ id: 1 }, { unique: true }),
         db.collection('receipts').createIndex({ imageKey: 1 }, { unique: true }),
         db.collection('receipts').createIndex({ userId: 1, submittedAt: -1 }),
-        db.collection('receiptUploads').createIndex({ key: 1 }, { unique: true }),
-        db.collection('receiptUploads').createIndex({ state: 1, expiresAt: 1 }),
+        db.collection(r2UploadCollection('receiptUploads')).createIndex({ key: 1 }, { unique: true }),
+        db.collection(r2UploadCollection('receiptUploads')).createIndex({ state: 1, expiresAt: 1 }),
       ]); indexed = db;
     }
-    return { receipts: db.collection<Receipt>('receipts'), uploads: db.collection<Upload>('receiptUploads'), reimbursements: db.collection('reimbursements'), users: db.collection('users') };
+    return { receipts: db.collection<Receipt>('receipts'), uploads: db.collection<Upload>(r2UploadCollection('receiptUploads')), reimbursements: db.collection('reimbursements'), users: db.collection('users') };
   }
   const route = (admin: boolean, work: (req: Request, res: Response, user: User) => Promise<unknown>) => async (req: Request, res: Response) => {
     const user = await (admin ? guards.requireAdmin : guards.requireApproved)(req, res); if (!user) return;

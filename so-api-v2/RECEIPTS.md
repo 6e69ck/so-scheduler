@@ -60,3 +60,5 @@ Members have a Receipts tab with Upload and Reimbursements. Accounting opens a s
 ## Validation
 
 Receipt route tests use fake Mongo/storage services to exercise authorization, amount/date validation, ownership, idempotency, stale edits, audit records, disapproval, missing images, and safe cleanup. Model tests mock the provider; no receipt image is sent to an external service during tests. Perspective-transform checks validate trapezoid corner mapping and reject a singular scan. Live R2 transfer, actual model extraction, and device crop gestures require configured services/device validation.
+
+When a development R2 bucket is configured, upload bookkeeping uses `receiptUploads_dev` to keep cleanup isolated from production. Production continues to use `receiptUploads`; receipt documents remain in `receipts`.

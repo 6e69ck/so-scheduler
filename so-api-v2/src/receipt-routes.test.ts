@@ -118,3 +118,16 @@ test('date filters are inclusive and reassignment revokes the previous owner', a
   assert.equal(updated.version, receipt.version + 1); assert.equal(updated.submittedBy, user.id); assert.equal(updated.submittedAt, receipt.submittedAt);
   assert.equal((await request(`/receipts/${id}`)).status, 404); assert.equal((await request(`/receipts/${id}`, undefined, 'other')).status, 200);
 });
+test('development cleanup cannot claim production upload bookkeeping', async () => {
+  const previous = process.env.R2_DEV_BUCKET_NAME, previousMode = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'development'; process.env.R2_DEV_BUCKET_NAME = 'soaringeagles-dev';
+  try {
+    const prodKey = 'receipts/prod-kept.jpg', devKey = 'receipts/dev-expired.jpg';
+    await collection('receiptUploads').insertOne({ key: prodKey, ownerId: user.id, state: 'pending', expiresAt: 0 });
+    await collection('receiptUploads_dev').insertOne({ key: devKey, ownerId: user.id, state: 'pending', expiresAt: 0 });
+    objects.set(prodKey, { size: 100, contentType: 'image/jpeg' }); objects.set(devKey, { size: 100, contentType: 'image/jpeg' });
+    await controller.cleanup();
+    assert.equal(objects.has(devKey), false); assert.equal(objects.has(prodKey), true);
+    assert.ok(rows.get('receiptUploads')!.some((row) => row.key === prodKey));
+  } finally { if (previous === undefined) delete process.env.R2_DEV_BUCKET_NAME; else process.env.R2_DEV_BUCKET_NAME = previous; if (previousMode === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = previousMode; }
+});

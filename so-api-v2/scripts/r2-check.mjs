@@ -4,11 +4,14 @@ import { S3Client, HeadBucketCommand, PutObjectCommand, GetObjectCommand, Delete
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 const { loadRootEnv } = createRequire(import.meta.url)('../../scripts/root-env.cjs');
 loadRootEnv();
-const names = ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET_NAME'];
+const { r2BucketName } = createRequire(import.meta.url)('../../scripts/r2-config.cjs');
+const bucket = r2BucketName();
+const names = ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY'];
+console.log(`R2 target: ${bucket || 'not configured'} (${process.env.NODE_ENV || 'development'})`);
 const missing = names.filter((name) => !process.env[name]?.trim());
+if (!bucket?.trim()) missing.push(process.env.NODE_ENV === 'production' ? 'R2_BUCKET_NAME' : 'R2_DEV_BUCKET_NAME (or R2_BUCKET_NAME)');
 if (missing.length) { console.error(`R2 is not configured. Add these variables to the monorepo root .env: ${missing.join(', ')}`); process.exitCode = 1; }
 else {
-  const bucket = process.env.R2_BUCKET_NAME;
   const client = new S3Client({ region: 'auto', forcePathStyle: true, requestChecksumCalculation: 'WHEN_REQUIRED', endpoint: `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`, credentials: { accessKeyId: process.env.R2_ACCESS_KEY_ID, secretAccessKey: process.env.R2_SECRET_ACCESS_KEY } });
   const key = `_checks/${randomUUID()}.png`;
   let cleanupNeeded = false;

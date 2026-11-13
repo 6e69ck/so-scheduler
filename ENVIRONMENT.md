@@ -17,4 +17,6 @@ Configure `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_B
 - `pnpm r2:check`: confirm configuration and access to the named bucket.
 - `pnpm r2:check -- --probe`: verify a signed upload and signed download of a tiny PNG, then delete the temporary object. No credential values or signed URLs are logged.
 
-After changing credentials, restart the API process. See [media storage](so-api-v2/R2_SETUP.md) and [receipt storage](so-api-v2/RECEIPTS.md). File attachments use R2; pasted image/video URLs and YouTube embeds stay externally hosted. Profile pictures currently use embedded image data in user records.
+After changing credentials, restart the API process; if it is running under `pnpm dev:v2`, restart that whole command to refresh the parent environment. See [media storage](so-api-v2/R2_SETUP.md) and [receipt storage](so-api-v2/RECEIPTS.md). File attachments use R2; pasted image/video URLs and YouTube embeds stay externally hosted. Profile pictures currently use embedded image data in user records.
+
+Bucket selection is shared by the API and `r2:check`: `NODE_ENV=production` uses `R2_BUCKET_NAME` (`soaringeagles`); other modes use `R2_DEV_BUCKET_NAME` (`soaringeagles-dev`), falling back to `R2_BUCKET_NAME` only for older configurations without a dev bucket setting. Use credentials scoped to the bucket for each deployment; a dev-only token should not access production.

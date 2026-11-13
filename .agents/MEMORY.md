@@ -40,6 +40,8 @@ Routing only. Consult at most five linked sources for a task; verify repository 
 
 ## Decisions
 
+- **R2 environment separation** → [R2 environments](memory/decisions/r2-environments.md); trigger words: soaringeagles, soaringeagles-dev, development bucket, production bucket.
+
 - **Show arrival default** → [Arrival timing](memory/decisions/show-arrival.md); trigger words: 30 minutes before show, arrival override, zero lead.
 
 - **Show staffing is advisory** → [Staffing target](memory/decisions/advisory-show-staffing.md); trigger words: show full, capacity, RSVP reverted, wanted people, staffing guideline.

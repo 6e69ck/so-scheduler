@@ -6,7 +6,8 @@ R2 credentials are configured in the **monorepo root `.env`**, shared by all pro
 R2_ACCOUNT_ID=your-cloudflare-account-id
 R2_ACCESS_KEY_ID=your-r2-access-key-id
 R2_SECRET_ACCESS_KEY=your-r2-secret-access-key
-R2_BUCKET_NAME=your-private-bucket-name
+R2_BUCKET_NAME=soaringeagles
+R2_DEV_BUCKET_NAME=soaringeagles-dev
 ```
 
 Create a dedicated private bucket and an R2 API token scoped to Object Read & Write on that bucket. Do not put these values in Expo's `EXPO_PUBLIC_*` variables or commit the environment file. Restart the API after configuring it. See Cloudflare's [R2 credentials](https://developers.cloudflare.com/r2/api/tokens/) and [presigned URL documentation](https://developers.cloudflare.com/r2/api/s3/presigned-urls/).
@@ -30,3 +31,9 @@ Native uploads do not need browser CORS configuration. Before enabling browser u
 Creation, completion, part signing, and cancellation require an active administrator. Post creation/editing claim uploaded media before saving; deleting a post allows later cleanup only once no other posts reference the object.
 
 Validate the setup from the monorepo root with `pnpm r2:check`, or `pnpm r2:check -- --probe` to test signed upload/read and remove the temporary image. See [shared environment setup](../ENVIRONMENT.md).
+
+Bucket selection is shared by the API and `r2:check`: `NODE_ENV=production` uses `R2_BUCKET_NAME` (`soaringeagles`); other modes use `R2_DEV_BUCKET_NAME` (`soaringeagles-dev`), falling back to `R2_BUCKET_NAME` only for older configurations without a dev bucket setting. Use credentials scoped to the bucket for each deployment; a dev-only token should not access production.
+
+With a dev bucket configured, development upload bookkeeping uses `mediaUploads_dev` / `receiptUploads_dev`, so deduplication and cleanup cannot change production upload state. Production keeps the original collection names. `pnpm --dir so-api-v2 start` sets production mode; development uses the `dev` command.
+
+After editing the root `.env` during a root `dev:v2` session, restart the whole `pnpm dev:v2` command so its child processes inherit fresh values.

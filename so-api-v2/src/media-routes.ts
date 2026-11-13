@@ -1,3 +1,4 @@
+import { r2BucketName } from '../../scripts/r2-config.cjs';
 import { randomUUID } from 'node:crypto';
 import { S3Client, PutObjectCommand, HeadObjectCommand, GetObjectCommand, DeleteObjectCommand, CreateMultipartUploadCommand, UploadPartCommand, CompleteMultipartUploadCommand, AbortMultipartUploadCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
@@ -28,10 +29,13 @@ export interface MediaStorage {
   signGet(key: string): Promise<string>;
 }
 let cachedStorage: MediaStorage | undefined;
+let cachedBucket: string | undefined;
 export function storage(): MediaStorage | null {
-  const { R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME } = process.env;
+  const { R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY } = process.env;
+  const R2_BUCKET_NAME = r2BucketName();
   if (!R2_ACCOUNT_ID || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY || !R2_BUCKET_NAME) return null;
-  if (cachedStorage) return cachedStorage;
+  if (cachedStorage && cachedBucket === R2_BUCKET_NAME) return cachedStorage;
+  cachedBucket = R2_BUCKET_NAME;
   const client = new S3Client({ region: 'auto', forcePathStyle: true, requestChecksumCalculation: 'WHEN_REQUIRED', endpoint: `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com`, credentials: { accessKeyId: R2_ACCESS_KEY_ID, secretAccessKey: R2_SECRET_ACCESS_KEY } });
   const object = (key: string) => ({ Bucket: R2_BUCKET_NAME, Key: key });
   cachedStorage = {

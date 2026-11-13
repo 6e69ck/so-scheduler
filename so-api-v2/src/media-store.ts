@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { r2UploadCollection } from '../../scripts/r2-config.cjs';
 import type { DemoStore } from './types.js';
 
 export type MediaState = 'pending' | 'ready' | 'deleting' | 'missing';
@@ -23,7 +24,7 @@ export function createMediaRepository(store?: Pick<DemoStore, 'posts'>): MediaRe
   const collection = async () => {
     if (mongoose.connection.readyState !== 1) return null;
     const database = mongoose.connection.db!;
-    const records = database.collection<MediaRecord>('mediaUploads');
+    const records = database.collection<MediaRecord>(r2UploadCollection('mediaUploads'));
     if (indexedDatabase !== database) {
       indexedDatabase = database;
       indexes = records.createIndexes([
