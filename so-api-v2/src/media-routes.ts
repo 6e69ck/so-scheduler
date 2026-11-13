@@ -28,7 +28,7 @@ export interface MediaStorage {
   signGet(key: string): Promise<string>;
 }
 let cachedStorage: MediaStorage | undefined;
-function storage(): MediaStorage | null {
+export function storage(): MediaStorage | null {
   const { R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME } = process.env;
   if (!R2_ACCOUNT_ID || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY || !R2_BUCKET_NAME) return null;
   if (cachedStorage) return cachedStorage;

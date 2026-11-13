@@ -1,3 +1,4 @@
+import { registerReceiptRoutes } from './receipt-routes.js';
 import { isAttachmentUrl, registerMediaRoutes } from './media-routes.js';
 import { randomBytes } from 'node:crypto';
 import express, { type Request, type Response } from 'express';
@@ -188,6 +189,7 @@ export function createApp(store: DemoStore = createDemoStore(), options: { requi
   }
 
   const media = registerMediaRoutes(app, { requireAdmin, requireApproved, store });
+  registerReceiptRoutes(app, { requireAdmin, requireApproved });
 
   app.get('/health', (_req, res) => {
     const mongo = isMongoActive();

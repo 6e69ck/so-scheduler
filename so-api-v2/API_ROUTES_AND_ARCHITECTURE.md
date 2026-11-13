@@ -103,3 +103,7 @@ Home and Shows use edge-to-edge square cards with compact author/type headers, p
 `GET /active-show` is available to all active members, prioritizing an underway arrival/show window and then today's next unfinished published performance. Draft-linked scheduling records cannot bypass Hub visibility. Operational data includes client contact, location, show and arrival times; private notes and financial details are excluded. Arrival defaults to 30 minutes before start, accepts a per-show 0–1440-minute override, and is calculated from ISO times. Home refreshes this card on focus, foreground, and every minute while focused.
 
 Review covered the API/native upload contract and show-editing/active-show paths. Regression tests cover multipart boundaries, deduplication/cleanup, missing files, arrival defaults, draft privacy, multi-day dates, and RSVP preservation. Real R2 transfers and native playback still require bucket credentials and device verification.
+
+## Receipts and accounting
+
+Private receipt submission and administrator review use independent `receipts` / `receiptUploads` collections in V2 and a `receipts/` R2 prefix. See [receipt API, schemas, storage setup, and optional vision analysis](RECEIPTS.md) for routes, role checks, audit/version behavior, and the native accounting navigation. Reimbursement history is read-only in this increment; payment recording/initiating awaits the product decision.

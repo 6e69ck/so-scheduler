@@ -413,7 +413,7 @@ export function registerAdminRoutes(app: Express, context: {
       await EventModel.deleteOne({ id: event.id });
     } else {
       const postIds = new Set(store.posts.filter((post) => post.type === 'event' && post.eventId === event.id).map((post) => post.id));
-      store.notifications = store.notifications.filter((notification) => !postIds.has(notification.postId));
+      store.notifications = store.notifications.filter((notification) => (!notification.postId || !postIds.has(notification.postId)));
       store.posts = store.posts.filter((post) => !postIds.has(post.id));
       store.events.splice(store.events.findIndex((item) => item.id === event.id), 1);
     }

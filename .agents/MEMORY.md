@@ -4,6 +4,8 @@ Routing only. Consult at most five linked sources for a task; verify repository 
 
 ## Project features
 
+- **Receipts and accounting** → [Receipt API](memory/projects/so-api-v2/receipts.md) and [native receipts](memory/projects/so-hub-app-v2/receipts.md); trigger words: receipt scan, crop handles, reimbursement, accounting, ledger, disapprove, expense, R2 receipts.
+
 - **Native upload flow** → [Media uploads](memory/projects/so-hub-app-v2/media-uploads.md); trigger words: upload picker, hashing progress, multipart video, cancellation, missing attachment.
 - **One complete show editor** → [Shared show editor](memory/projects/so-hub-app-v2/shared-show-editor.md); trigger words: New show parity, same dialog, create/edit, all settings, standalone conversion.
 - **Active show and arrival times** → [Active show timing](memory/projects/so-hub-app-v2/active-show-arrival.md); trigger words: Home active show, client contact, maps, 30 minutes, arrivalLeadMinutes, endDate, multi-day.
