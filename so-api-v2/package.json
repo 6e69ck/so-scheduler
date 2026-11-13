@@ -4,11 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
-    "start": "tsx src/index.ts",
-    "build": "tsc -p tsconfig.json",
+    "dev": "node ../scripts/with-root-env.cjs tsx watch src/index.ts",
+    "start": "node ../scripts/with-root-env.cjs tsx src/index.ts",
+    "build": "node ../scripts/with-root-env.cjs tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test src/*.test.ts"
+    "test": "node --import tsx --test src/*.test.ts",
+    "r2:check": "node scripts/r2-check.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1166.0",

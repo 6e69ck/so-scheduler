@@ -7,10 +7,13 @@
     "lint": "turbo lint",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "deploy": "./deploy.sh",
-    "dev:v2": "PUBLIC_API_BASE_URL=${PUBLIC_API_BASE_URL:-http://localhost:4100/api/v2} turbo run dev start:tunnel --filter=so-api-v2 --filter=so-hub-site-v2 --filter=so-hub-app-v2 --env-mode=loose --ui=stream",
+    "dev:v2": "node scripts/dev-v2.cjs",
     "dev:v2:api": "pnpm --dir so-api-v2 dev",
     "dev:v2:site": "pnpm --dir so-hub-site-v2 dev",
-    "dev:v2:app": "pnpm --dir so-hub-app-v2 start:tunnel"
+    "dev:v2:app": "pnpm --dir so-hub-app-v2 start:tunnel",
+    "env:link": "node scripts/link-root-env.cjs",
+    "r2:check": "pnpm --dir so-api-v2 r2:check",
+    "test:env": "node --test scripts/root-env.test.cjs"
   },
   "devDependencies": {
     "turbo": "latest"

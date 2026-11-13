@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "astro dev --host 0.0.0.0 --port 4321",
-    "build": "astro build",
-    "preview": "astro preview --host 0.0.0.0",
+    "dev": "node ../scripts/with-root-env.cjs astro dev --host 0.0.0.0 --port 4321",
+    "build": "node ../scripts/with-root-env.cjs astro build",
+    "preview": "node ../scripts/with-root-env.cjs astro preview --host 0.0.0.0",
     "check": "astro check && tsc --noEmit"
   },
   "dependencies": {

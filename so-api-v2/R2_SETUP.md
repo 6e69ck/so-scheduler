@@ -1,6 +1,6 @@
 # Hub attachment storage
 
-R2 credentials are configured only in the API server's root `.env`:
+R2 credentials are configured in the **monorepo root `.env`**, shared by all projects. The API uses them server-side; there is no separate API environment file:
 
 ```dotenv
 R2_ACCOUNT_ID=your-cloudflare-account-id
@@ -28,3 +28,5 @@ Native uploads do not need browser CORS configuration. Before enabling browser u
 - `GET /api/v2/uploads/read?key=...`: check availability and sign a temporary read URL for approved members.
 
 Creation, completion, part signing, and cancellation require an active administrator. Post creation/editing claim uploaded media before saving; deleting a post allows later cleanup only once no other posts reference the object.
+
+Validate the setup from the monorepo root with `pnpm r2:check`, or `pnpm r2:check -- --probe` to test signed upload/read and remove the temporary image. See [shared environment setup](../ENVIRONMENT.md).

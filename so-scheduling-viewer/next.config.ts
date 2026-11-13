@@ -3,11 +3,8 @@ import createNextIntlPlugin from 'next-intl/plugin';
 import { loadEnvConfig } from '@next/env';
 import path from 'path';
 
-// Robustly load global root workspace .env (/home/nick/code/soaring-eagles/.env)
-const cwd = process.cwd();
-loadEnvConfig(path.resolve(cwd, '../..'));
-loadEnvConfig(path.resolve(cwd, '..'));
-loadEnvConfig(cwd);
+// The monorepo root .env is the shared configuration source.
+loadEnvConfig(path.resolve(__dirname, '..'));
 
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 

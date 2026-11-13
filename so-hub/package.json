@@ -4,9 +4,9 @@
   "private": true,
   "packageManager": "pnpm@9.15.0",
   "scripts": {
-    "dev": "pnpm next dev --port 3002",
-    "build": "pnpm next build",
-    "start": "pnpm next start",
+    "dev": "node ../scripts/with-root-env.cjs pnpm next dev --port 3002",
+    "build": "node ../scripts/with-root-env.cjs pnpm next build",
+    "start": "node ../scripts/with-root-env.cjs pnpm next start",
     "lint": "pnpm eslint"
   },
   "dependencies": {

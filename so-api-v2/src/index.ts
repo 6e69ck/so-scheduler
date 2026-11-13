@@ -1,20 +1,14 @@
 import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createApp } from './app.js';
 import { connectMongo } from './db.js';
 import { assertAuthConfiguration } from './auth.js';
 
-// Auto-load root .env if not already loaded into environment
-for (const envPath of [resolve(process.cwd(), '.env'), resolve(process.cwd(), '../.env')]) {
-  if (existsSync(envPath)) {
-    try {
-      process.loadEnvFile(envPath);
-      break;
-    } catch {}
-  }
-}
+// Resolve the shared monorepo environment independently of the caller's directory.
+const envPath = fileURLToPath(new URL('../../.env', import.meta.url));
+if (existsSync(envPath)) process.loadEnvFile(envPath);
 
-const port = Number(process.env.PORT || 4100);
+const port = Number(process.env.SO_V2_API_PORT || process.env.PORT || 4100);
 
 async function start() {
   assertAuthConfiguration();

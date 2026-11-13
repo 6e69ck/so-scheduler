@@ -11,3 +11,6 @@ build/
 .DS_Store
 **/.expo/
 **/.astro/
+
+# Track the empty shared template; real environment files remain ignored.
+!/.env.example
