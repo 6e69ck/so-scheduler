@@ -38,7 +38,7 @@ Every route requires an active account; administrator routes also verify the cur
 | GET | `/receipts/:id` | Authorized receipt metadata and temporary image URL |
 | PATCH | `/receipts/:id` | Admin-only audited amendment/disapproval with optimistic concurrency |
 
-Admin receipt lists hide disapproved records unless `showAll=true`. Optional `userId`, `start`, and `end` filters are supported. Date ranges use transaction date, falling back to submission date. Start is required for a range; an omitted end defaults to today (UTC at the API). Range bounds are inclusive. Lists cap at 1,000 records and report truncation so the app can ask for a narrower range.
+Admin receipt lists hide disapproved records unless `showAll=true`. Optional `userId`, `start`, and `end` filters are supported. Date ranges use transaction date, falling back to submission date. Start is required for a range; an omitted end defaults to today in `TEAM_TIME_ZONE` (defaults to `America/Toronto`). Range bounds are inclusive. Lists cap at 1,000 records and report truncation so the app can ask for a narrower range.
 
 ## Optional image analysis
 

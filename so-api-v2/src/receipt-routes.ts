@@ -14,6 +14,7 @@ export type Receipt = {
 type Upload = { key: string; ownerId: string; size: number; contentType: string; createdAt: number; expiresAt: number; analysisAttempts?: number; state: 'pending' | 'claiming' | 'attached' | 'deleting' };
 const MAX_BYTES = 20 * 1024 ** 2;
 const HOUR = 3600_000;
+export const receiptCalendarDay = (date = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: process.env.TEAM_TIME_ZONE || 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
 class ReceiptError extends Error { constructor(message: string, public status = 400) { super(message); } }
 export function amountInCents(value: unknown) {
   if (!Number.isSafeInteger(value) || (value as number) < 1 || (value as number) > 100_000_000) throw new ReceiptError('Enter an amount greater than zero, up to $1,000,000.');
@@ -51,7 +52,7 @@ export function registerReceiptRoutes(app: Express, guards: {
     catch (error) { if (!res.headersSent) res.status(error instanceof ReceiptError ? error.status : 503).json({ error: error instanceof ReceiptError ? error.message : 'Could not complete this request. Please try again.' }); }
   };
   const backend = () => { const result = getStorage(); if (!result) throw new ReceiptError('Receipt storage is not configured. Ask an administrator to configure R2.', 409); return result; };
-  app.get('/api/v2/receipts/config', route(false, async (_req, res) => res.json({ storageConfigured: !!getStorage(), analysisConfigured: receiptAnalysisConfigured(), currency: 'CAD' })));
+  app.get('/api/v2/receipts/config', route(false, async (_req, res) => res.json({ storageConfigured: !!getStorage(), analysisConfigured: receiptAnalysisConfigured(), currency: 'CAD', today: receiptCalendarDay() })));
   app.post('/api/v2/receipts/uploads', route(false, async (req, res, user) => {
     const { size, contentType } = req.body || {};
     if (!Number.isSafeInteger(size) || size < 1 || size > MAX_BYTES || contentType !== 'image/jpeg') throw new ReceiptError('Upload a scanned JPEG receipt up to 20 MB.');
@@ -84,7 +85,8 @@ export function registerReceiptRoutes(app: Express, guards: {
     try {
       const object = await service.head(key);
       if (object.size !== upload.size || object.contentType !== 'image/jpeg') throw new ReceiptError('The image is missing or incomplete. Please upload it again.', 410);
-      const receipt: Receipt = { id: randomUUID(), version: 0, userId: user.id, submittedBy: user.id, amountCents, currency: 'CAD', submittedAt: new Date().toISOString(), transactionDate: date, receiptDate: date || new Date().toISOString().slice(0, 10), description: text, imageKey: key, audit: [] };
+      const submittedAt = new Date().toISOString();
+      const receipt: Receipt = { id: randomUUID(), version: 0, userId: user.id, submittedBy: user.id, amountCents, currency: 'CAD', submittedAt, transactionDate: date, receiptDate: date || receiptCalendarDay(new Date(submittedAt)), description: text, imageKey: key, audit: [] };
       await receipts.insertOne(receipt);
       await uploads.updateOne({ key }, { $set: { state: 'attached' } });
       res.status(201).json({ receipt });
@@ -97,7 +99,7 @@ export function registerReceiptRoutes(app: Express, guards: {
     if (admin && req.query.showAll !== 'true') filter.disapproved = { $ne: true };
     const start = transactionDate(req.query.start), end = transactionDate(req.query.end);
     if (end && !start) throw new ReceiptError('Choose a start date for the range.');
-    if (start) { const until = end || new Date().toISOString().slice(0, 10); if (until < start) throw new ReceiptError('End date must be after the start date.'); filter.receiptDate = { $gte: start, $lte: until }; }
+    if (start) { const until = end || receiptCalendarDay(); if (until < start) throw new ReceiptError('End date must be after the start date.'); filter.receiptDate = { $gte: start, $lte: until }; }
     const direction = req.query.order === 'asc' ? 1 : -1;
     const sort: Record<string, -1 | 1> = req.query.sort === 'amount' ? { amountCents: direction, submittedAt: -1 } : { receiptDate: direction, submittedAt: -1 };
     const items = await receipts.find(filter, { projection: { _id: 0, audit: 0 } }).sort(sort).limit(1000).toArray();
@@ -133,7 +135,7 @@ export function registerReceiptRoutes(app: Express, guards: {
     const changes: Partial<Receipt> = {};
     for (const field of Object.keys(req.body || {})) if (!['amountCents', 'transactionDate', 'description', 'userId', 'disapproved', 'expectedUpdatedAt', 'expectedVersion'].includes(field)) throw new ReceiptError('This field cannot be changed.');
     if (req.body.amountCents !== undefined) changes.amountCents = amountInCents(req.body.amountCents);
-    if (Object.hasOwn(req.body, 'transactionDate')) { changes.transactionDate = transactionDate(req.body.transactionDate); changes.receiptDate = changes.transactionDate || previous.submittedAt.slice(0, 10); }
+    if (Object.hasOwn(req.body, 'transactionDate')) { changes.transactionDate = transactionDate(req.body.transactionDate); changes.receiptDate = changes.transactionDate || receiptCalendarDay(new Date(previous.submittedAt)); }
     if (req.body.description !== undefined) changes.description = description(req.body.description);
     if (req.body.disapproved !== undefined) { if (typeof req.body.disapproved !== 'boolean') throw new ReceiptError('Invalid receipt status.'); changes.disapproved = req.body.disapproved; }
     if (req.body.userId !== undefined) { if (typeof req.body.userId !== 'string' || !await users.findOne({ id: req.body.userId })) throw new ReceiptError('Choose an existing user.'); changes.userId = req.body.userId; }

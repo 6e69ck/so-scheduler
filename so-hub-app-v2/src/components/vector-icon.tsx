@@ -1,9 +1,11 @@
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import type { ColorValue } from 'react-native';
 
-type IconName = 'back' | 'next' | 'previous' | 'up' | 'down' | 'plus' | 'check' | 'close' | 'edit' | 'play' | 'save' | 'home' | 'notifications' | 'calendar' | 'management' | 'eye';
+type IconName = 'back' | 'next' | 'previous' | 'up' | 'down' | 'plus' | 'check' | 'close' | 'edit' | 'play' | 'save' | 'home' | 'notifications' | 'calendar' | 'management' | 'eye' | 'receipt' | 'ledger';
 
 const paths: Record<Exclude<IconName, 'home' | 'notifications' | 'calendar' | 'management'>, string> = {
+  receipt: 'M5 3h14v18l-3-2-4 2-4-2-3 2V3Zm3 5h8M8 12h8M8 16h4',
+  ledger: 'M4 3h16v18H4V3Zm4 0v18M11 8h6M11 12h6M11 16h6',
   back: 'M19 12H5m0 0 7-7m-7 7 7 7',
   previous: 'M19 12H5m0 0 7-7m-7 7 7 7',
   next: 'M5 12h14m0 0-7-7m7 7-7 7',

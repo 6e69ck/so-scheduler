@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import type { Server } from 'node:http';
 import type mongoose from 'mongoose';
-import { amountInCents, transactionDate, registerReceiptRoutes } from './receipt-routes.js';
+import { amountInCents, transactionDate, registerReceiptRoutes, receiptCalendarDay } from './receipt-routes.js';
 import type { MediaStorage } from './media-routes.js';
 import type { User } from './types.js';
 
@@ -63,6 +63,9 @@ async function request(path: string, body?: unknown, who = 'user', method = body
 let key: string, id: string;
 test('money uses integer cents and dates reject rollover', () => {
   assert.equal(amountInCents(1234), 1234);
+  const previousZone = process.env.TEAM_TIME_ZONE; process.env.TEAM_TIME_ZONE = 'America/Toronto';
+  assert.equal(receiptCalendarDay(new Date('2026-11-13T02:00:00Z')), '2026-11-12');
+  if (previousZone === undefined) delete process.env.TEAM_TIME_ZONE; else process.env.TEAM_TIME_ZONE = previousZone;
   for (const value of [0, -1, 0.1, NaN, Infinity, '12', 100_000_001]) assert.throws(() => amountInCents(value));
   assert.equal(transactionDate('2024-02-29'), '2024-02-29'); assert.equal(transactionDate(''), null);
   for (const value of ['2025-02-29', '2026-13-01', '2026-02-31', 'bad']) assert.throws(() => transactionDate(value));
@@ -105,4 +108,13 @@ test('missing images keep metadata readable and cleanup retains submitted scans'
   await controller.cleanup(); assert.equal(rows.get('receiptUploads')!.find((item) => item.key === key)!.state, 'attached');
   await collection('receiptUploads').insertOne({ key: 'receipts/unused.jpg', ownerId: user.id, state: 'pending', expiresAt: 0 }); objects.set('receipts/unused.jpg', { size: 100, contentType: 'image/jpeg' });
   await controller.cleanup(); assert.equal(objects.has('receipts/unused.jpg'), false);
+});
+test('date filters are inclusive and reassignment revokes the previous owner', async () => {
+  const excluded = await (await request('/receipts?scope=all&showAll=true&start=2026-11-02&end=2026-11-03', undefined, 'admin')).json(); assert.equal(excluded.receipts.length, 0);
+  const included = await (await request('/receipts?scope=all&showAll=true&start=2026-11-01&end=2026-11-01', undefined, 'admin')).json(); assert.equal(included.receipts.length, 1);
+  const receipt = (await (await request(`/receipts/${id}`, undefined, 'admin')).json()).receipt;
+  const result = await request(`/receipts/${id}`, { userId: other.id, expectedVersion: receipt.version, expectedUpdatedAt: receipt.updatedAt }, 'admin', 'PATCH');
+  assert.equal(result.status, 200); const updated = (await result.json()).receipt;
+  assert.equal(updated.version, receipt.version + 1); assert.equal(updated.submittedBy, user.id); assert.equal(updated.submittedAt, receipt.submittedAt);
+  assert.equal((await request(`/receipts/${id}`)).status, 404); assert.equal((await request(`/receipts/${id}`, undefined, 'other')).status, 200);
 });

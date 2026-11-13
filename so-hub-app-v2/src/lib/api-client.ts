@@ -13,10 +13,10 @@ export class ApiClient {
     this.fetcher = fetcher;
   }
 
-  async request<T>(path: string, options: { method?: string; token?: string; body?: unknown } = {}): Promise<T> {
+  async request<T>(path: string, options: { method?: string; token?: string; body?: unknown; timeoutMs?: number } = {}): Promise<T> {
     if (!this.origin) throw new ApiError("Can't reach server");
     const abort = new AbortController();
-    const timer = setTimeout(() => abort.abort(), 12000);
+    const timer = setTimeout(() => abort.abort(), options.timeoutMs ?? 12000);
     try {
       const response = await this.fetcher(`${this.origin}/api/v2${path}`, {
         method: options.method ?? 'GET', signal: abort.signal,

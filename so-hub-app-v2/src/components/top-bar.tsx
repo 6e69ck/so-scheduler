@@ -5,11 +5,11 @@ import { useHub } from '../lib/hub-context';
 import { colors } from './theme';
 import { VectorIcon } from './vector-icon';
 
-export function TopBar({ title, profile = false, back = false, history }: { title: string; profile?: boolean; back?: boolean; history?: { active: boolean; onToggle: () => void } }) {
+export function TopBar({ title, profile = false, back = false, history, onBack }: { title: string; profile?: boolean; back?: boolean; onBack?: () => void; history?: { active: boolean; onToggle: () => void } }) {
   const { currentUser } = useHub();
   return <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
     <View style={styles.bar}>
-      {back ? <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={() => router.back()} style={styles.back}><VectorIcon name="back" color={colors.accent} size={18} /></Pressable> : null}
+      {back ? <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={onBack || (() => router.back())} style={styles.back}><VectorIcon name="back" color={colors.accent} size={18} /></Pressable> : null}
       <Text accessibilityRole="header" style={styles.title}>{title}</Text>
       {history ? <Pressable accessibilityRole="button" accessibilityLabel={history.active ? 'Show upcoming shows and calendar' : 'Show past shows'} accessibilityState={{ selected: history.active }} onPress={history.onToggle} hitSlop={2} style={[styles.history, history.active && styles.historyActive]}><VectorIcon name="eye" color={history.active ? colors.accentInk : colors.accent} size={21} /></Pressable> : null}
       {profile ? <Pressable accessibilityRole="button" accessibilityLabel="Open your profile" onPress={() => router.push('/profile' as Href)} style={styles.profile}>
