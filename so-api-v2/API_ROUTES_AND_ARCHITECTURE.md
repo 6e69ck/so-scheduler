@@ -59,6 +59,15 @@ Unless a row says Public, routes require a bearer JWT and an active account (leg
 | `POST /api/v2/uploads/complete` | Admin | Completes and verifies uploaded media, including concurrent deduplication. |
 | `POST /api/v2/uploads/abort` | Admin | Cancels an unfinished upload. |
 | `GET /api/v2/uploads/read?key=...` | Active member | Checks object availability and returns a temporary private read URL. |
+| `POST /mcp` | Active admin (OAuth 2.1 or scoped Bearer token) | Stateless Streamable HTTP MCP endpoint exposing 7 show & invoice tools (`list_shows`, `get_show`, `create_show`, `update_show`, `list_invoices`, `get_invoice`, `create_invoice`; show deletion is disallowed in MCP). `GET`/`DELETE /mcp` return `405`. |
+| `GET /.well-known/oauth-protected-resource` (`/.../mcp`) | Public | RFC 9728 OAuth Protected Resource Metadata for MCP discovery. |
+| `GET /.well-known/oauth-authorization-server` | Public | RFC 8414 OAuth 2.1 Authorization Server Metadata. |
+| `POST /oauth/register` | Public | RFC 7591 Dynamic Client Registration for public PKCE (`S256`) clients. |
+| `GET / POST /oauth/authorize` | Admin login | OAuth 2.1 authorization & scope consent screen for active admins. |
+| `POST /oauth/token` / `POST /oauth/revoke` | OAuth client | PKCE `S256` code exchange for revocable 30-day tokens and token revocation. |
+| `GET /api/v2/admin/mcp/config` | Admin | Returns MCP endpoint URLs, active/revoked token metadata (never plaintext), and recent MCP audit logs. |
+| `POST /api/v2/admin/mcp/tokens` | Admin | Issues a scoped revocable bearer token (`se_mcp_...`, shown once). |
+| `DELETE /api/v2/admin/mcp/tokens/:id` | Admin | Revokes an MCP bearer or OAuth token immediately. |
 
 The retained V1 admin terminal invoice URL remains `/{locale}/inv/{hash}` (for example `/en/inv/{hash}`); the terminal reads V1 invoices first and can fall back to V2 invoice records.
 
@@ -107,3 +116,8 @@ Review covered the API/native upload contract and show-editing/active-show paths
 ## Receipts and accounting
 
 Private receipt submission and administrator review use independent `receipts` / `receiptUploads` collections in V2 and a `receipts/` R2 prefix. See [receipt API, schemas, storage setup, and optional vision analysis](RECEIPTS.md) for routes, role checks, audit/version behavior, and the native accounting navigation. Reimbursement history is read-only in this increment; payment recording/initiating awaits the product decision.
+
+## Production-to-V2 read-only sync & MCP connector
+
+- `scripts/sync-prod-to-v2.ts` exports all `prod` collections with `monitorCommands: true` (enforcing read-only commands and closing `prod` before opening `v2`), backs up `v2` as EJSON under gitignored `.migration-backups/`, and merges missing/newer records into `v2` while preserving local V2 edits, existing users/admins, V2-only invoices/events/posts, and V1 BSON types. `scripts/verify-legacy-api.ts` validates the synced `v2` dataset against the latest snapshot with zero database writes.
+- `src/mcp-auth.ts`, `src/mcp-oauth.ts`, and `src/mcp-routes.ts` expose a stateless Streamable HTTP MCP server at `/mcp` with OAuth 2.1 + PKCE (`S256`) + Dynamic Client Registration and scoped revocable bearer tokens (`shows:read`, `shows:write`, `invoices:read`, `invoices:write`). Show deletion (`shows:delete`) is intentionally disallowed in MCP. Set `SO_MCP_PUBLIC_ORIGIN` in production behind Cloudflare so OAuth metadata and `WWW-Authenticate` headers advertise the canonical HTTPS origin. Local CLI/desktop clients can connect via `pnpm mcp:setup` (`scripts/setup-mcp.mjs`) and `scripts/mcp-bridge.mjs`.

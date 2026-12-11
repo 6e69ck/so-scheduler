@@ -1,0 +1,6 @@
+# Production-to-V2 read-only sync
+
+- [stated] (2026-12-11) Copy all current `prod` data into the `v2` testing database with `prod` strictly read-only, while preserving existing V2 users/admins, posts, notifications, receipts, local V2 edits, and V1 BSON/invoice compatibility.
+- [observed] (2026-12-11) Implemented in [`so-api-v2/src/legacy-sync.ts`](../../../../so-api-v2/src/legacy-sync.ts), [`so-api-v2/scripts/sync-prod-to-v2.ts`](../../../../so-api-v2/scripts/sync-prod-to-v2.ts), and [`so-api-v2/scripts/verify-legacy-api.ts`](../../../../so-api-v2/scripts/verify-legacy-api.ts). Native `MongoClient` command auditing enforces read-only `prod` commands (`listCollections`, `find`, `getMore`, `killCursors`, `ping`, `hello`, `isMaster`, `endSessions`, `saslStart`, `saslContinue`) and closes `prod` before opening `v2`.
+- [observed] (2026-12-11) EJSON snapshots of `prod` and pre-write `v2` backups are written with `0600` permissions to gitignored `.migration-backups/`. Local V2 show edits (`v2.updatedAt >= prod.updatedAt`) are preserved, `misc.eventNumber` advances monotonically (`34 -> 37`), and `legacyEventToV2` propagates `endDate` and `arrivalLeadMinutes` using explicit `America/Toronto` wall-clock conversion.
+- Related: [One-time V1 data copy](../../decisions/initial-v1-copy.md), [V2 schemas extend V1](../../decisions/v2-schema-compatibility.md).

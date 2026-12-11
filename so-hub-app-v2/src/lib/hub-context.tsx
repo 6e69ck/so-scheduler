@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { safeStorage } from './storage';
-import { API_URL, type ActiveShow, type Bootstrap, type CreateEventInput, type Event, type EventDetails, type Invoice, type MemberProfile, type Post, type PostAttachment, type Show, type Transaction } from './data';
+import { API_URL, type ActiveShow, type Bootstrap, type CreateEventInput, type Event, type EventDetails, type Invoice, type McpConfigResponse, type McpScope, type McpTokenRecord, type MemberProfile, type Post, type PostAttachment, type Show, type Transaction } from './data';
 import { ApiClient } from './api-client';
 import { HubSession, type NewPost, type Registration } from './session';
 import { AuthModal } from '../components/auth-modal';
@@ -42,6 +42,9 @@ type HubContextValue = Bootstrap & {
   managementUsers: () => Promise<Bootstrap['currentUser'][]>;
   updateManagedUser: (id: string, patch: ManagedUserDetails) => Promise<Bootstrap['currentUser']>;
   updateManagedAccess: (id: string, patch: ManagedUserAccess) => Promise<Bootstrap['currentUser']>;
+  mcpConfig: () => Promise<McpConfigResponse>;
+  createMcpToken: (params: { name: string; scopes: McpScope[]; expiresInDays?: number | null }) => Promise<{ token: string; record: McpTokenRecord }>;
+  revokeMcpToken: (id: string) => Promise<McpTokenRecord>;
 };
 const HubContext = createContext<HubContextValue | null>(null);
 
@@ -65,6 +68,7 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
       deleteTransaction: session.deleteTransaction, createInvoice: session.createInvoice,
       managementUsers: session.managementUsers, updateManagedUser: session.updateManagedUser,
       updateManagedAccess: session.updateManagedAccess,
+      mcpConfig: session.mcpConfig, createMcpToken: session.createMcpToken, revokeMcpToken: session.revokeMcpToken,
     }}>{children}<NotificationSetup currentUserId={state.data.currentUser.id} registerPushToken={session.registerPushToken} removePushToken={session.removePushToken} markNotificationRead={session.markNotificationRead} /></HubContext.Provider>;
   }
   if (state.status === 'restricted') {

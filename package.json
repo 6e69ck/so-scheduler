@@ -13,6 +13,7 @@
     "dev:v2:app": "pnpm --dir so-hub-app-v2 start:tunnel",
     "env:link": "node scripts/link-root-env.cjs",
     "r2:check": "pnpm --dir so-api-v2 r2:check",
+    "mcp:setup": "node scripts/setup-mcp.mjs",
     "test:env": "node --test scripts/root-env.test.cjs"
   },
   "devDependencies": {

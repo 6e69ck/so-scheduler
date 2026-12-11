@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
-import { useNavigation, usePreventRemove } from 'expo-router';
+import { router, useNavigation, usePreventRemove, type Href } from 'expo-router';
 import { colors } from '../components/theme';
 import { useHub } from '../lib/hub-context';
 import { MaterialDateField } from '../components/material-date-time-picker';
@@ -100,6 +100,16 @@ export default function ProfileScreen() {
       {currentUser.birthdate ? <ReadOnly label="Date of birth" value={currentUser.birthdate} /> : null}
       {currentUser.phone ? <ReadOnly label="Phone" value={currentUser.phone} /> : null}
     </>}
+    {!editing && currentUser.role === 'admin' ? (
+      <Pressable accessibilityRole="button" onPress={() => router.push('/settings' as Href)} style={styles.settingsCard}>
+        <View style={styles.settingsIcon}><VectorIcon name="settings" color={colors.accent} size={20} /></View>
+        <View style={styles.settingsText}>
+          <Text style={styles.settingsTitle}>Hub Settings</Text>
+          <Text style={styles.secondary}>AI & MCP Connectors (OAuth 2.1 & Tokens)</Text>
+        </View>
+        <VectorIcon name="next" color={colors.muted} size={18} />
+      </Pressable>
+    ) : null}
     <View style={styles.actions}><Pressable accessibilityRole="button" disabled={busy} onPress={signOut} style={[styles.signOutButton, busy && styles.disabled]}><Text style={styles.signOutText}>Sign Out</Text></Pressable></View>
   </ScrollView>{editing ? <Pressable accessibilityRole="button" accessibilityLabel="Save profile" disabled={busy || !dirty} onPress={() => { void save(); }} style={[styles.saveFab, (!dirty || busy) && styles.disabled]}>{busy ? <ActivityIndicator color={colors.accentInk} /> : <VectorIcon name="save" color={colors.accentInk} size={22} />}</Pressable> : null}</View>;
 }
@@ -115,5 +125,5 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background }, content: { padding: 12, paddingBottom: 100 }, heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }, headingTitle: { color: colors.text, fontSize: 18, fontWeight: '600' }, edit: { color: colors.accent, fontSize: 14, fontWeight: '600', padding: 8 },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }, avatar: { width: 68, height: 68, borderRadius: 34 }, placeholder: { backgroundColor: colors.panelAlt, alignItems: 'center', justifyContent: 'center' }, initial: { color: colors.accent, fontSize: 24 }, name: { color: colors.text, fontSize: 18, fontWeight: '600' }, secondary: { color: colors.muted, fontSize: 13 }, description: { color: colors.text, fontSize: 14, marginBottom: 12 },
   photoRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginVertical: 12 }, photoActions: { flex: 1, alignItems: 'flex-start', gap: 7 }, secondaryButton: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 13, backgroundColor: colors.panelAlt, borderRadius: 5 }, buttonText: { color: colors.accent, fontSize: 13, fontWeight: '600' }, removePhoto: { color: colors.danger, fontSize: 12 }, field: { marginBottom: 11 }, label: { color: colors.muted, fontSize: 12, marginBottom: 5 }, input: { minHeight: 44, borderWidth: 1, borderColor: colors.line, borderRadius: 5, backgroundColor: colors.panel, color: colors.text, paddingHorizontal: 10, fontSize: 14 }, multiline: { minHeight: 88, paddingTop: 10 },
-  readOnlyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line }, value: { color: colors.text, fontSize: 14, flexShrink: 1 }, error: { color: colors.danger, fontSize: 13, lineHeight: 19, marginVertical: 9 }, disabled: { opacity: 0.5 }, formBottomSpace: { height: 76 }, saveFab: { position: 'absolute', right: 20, bottom: 22, width: 56, height: 56, borderRadius: 28, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', elevation: 7, shadowColor: '#000', shadowOpacity: 0.28, shadowRadius: 5, shadowOffset: { width: 0, height: 3 } }, actions: { marginTop: 24, marginBottom: 20 }, signOutButton: { backgroundColor: colors.panelAlt, borderWidth: 1, borderColor: colors.danger, borderRadius: 5, minHeight: 46, alignItems: 'center', justifyContent: 'center' }, signOutText: { color: colors.danger, fontWeight: '600', fontSize: 14 },
+  readOnlyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line }, value: { color: colors.text, fontSize: 14, flexShrink: 1 }, settingsCard: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 18, padding: 12, borderRadius: 5, backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.line }, settingsIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.panelAlt, alignItems: 'center', justifyContent: 'center' }, settingsText: { flex: 1 }, settingsTitle: { color: colors.text, fontSize: 15, fontWeight: '600' }, error: { color: colors.danger, fontSize: 13, lineHeight: 19, marginVertical: 9 }, disabled: { opacity: 0.5 }, formBottomSpace: { height: 76 }, saveFab: { position: 'absolute', right: 20, bottom: 22, width: 56, height: 56, borderRadius: 28, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', elevation: 7, shadowColor: '#000', shadowOpacity: 0.28, shadowRadius: 5, shadowOffset: { width: 0, height: 3 } }, actions: { marginTop: 24, marginBottom: 20 }, signOutButton: { backgroundColor: colors.panelAlt, borderWidth: 1, borderColor: colors.danger, borderRadius: 5, minHeight: 46, alignItems: 'center', justifyContent: 'center' }, signOutText: { color: colors.danger, fontWeight: '600', fontSize: 14 },
 });

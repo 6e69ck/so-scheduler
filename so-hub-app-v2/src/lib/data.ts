@@ -47,6 +47,22 @@ export type Notification = {
 };
 export type Bootstrap = { currentUser: User; users: RosterMember[]; posts: Post[]; events: Event[]; notifications: Notification[] };
 
+export type McpScope = 'shows:read' | 'shows:write' | 'invoices:read' | 'invoices:write';
+export type McpTokenRecord = {
+  id: string; name: string; tokenPrefix: string; userId: string; scopes: McpScope[];
+  source: 'manual' | 'oauth'; clientId?: string | null;
+  createdAt: string; lastUsedAt: string | null; expiresAt: string | null; revokedAt: string | null;
+};
+export type McpAuditLogEntry = {
+  id: string; timestamp: string; actorUserId: string; actorEmail: string;
+  tokenId: string | null; tokenPrefix: string | null; authMethod: 'bearer' | 'oauth' | 'admin_session';
+  toolName: string; resourceType: string; resourceId: string | null; status: 'ok' | 'denied' | 'error'; summary: string;
+};
+export type McpConfigResponse = {
+  endpointUrl: string; oauthMetadataUrl: string; availableScopes: McpScope[];
+  tokens: McpTokenRecord[]; auditLogs: McpAuditLogEntry[];
+};
+
 export const API_URL = resolveApiOrigin({
   configuredUrl: process.env.EXPO_PUBLIC_API_URL,
   hostUri: Constants.expoConfig?.hostUri,

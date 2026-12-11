@@ -10,6 +10,7 @@ export default function RootLayout() {
     <Stack.Screen name="(tabs)" />
     <Stack.Screen name="accounting" />
     <Stack.Screen name="profile" options={{ headerShown: true, header: () => <TopBar title="Profile" back /> }} />
+    <Stack.Screen name="settings" options={{ headerShown: true, header: () => <TopBar title="Hub Settings" back /> }} />
     <Stack.Screen name="member/[id]" options={{ presentation: 'fullScreenModal', headerShown: true, header: () => <TopBar title="Profile" back /> }} />
     <Stack.Screen name="event/[id]" options={{ presentation: 'fullScreenModal', headerShown: true, header: () => <TopBar title="Show details" back /> }} />
     <Stack.Screen name="post/[id]" options={{ presentation: 'fullScreenModal', headerShown: true, header: () => <TopBar title="Post details" back /> }} />

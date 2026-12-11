@@ -1,4 +1,4 @@
-import type { ActiveShow, Bootstrap, CreateEventInput, Event, EventDetails, Invoice, MemberProfile, Notification as HubNotification, Post, PostAttachment, Show, Transaction, User } from './data';
+import type { ActiveShow, Bootstrap, CreateEventInput, Event, EventDetails, Invoice, McpConfigResponse, McpScope, McpTokenRecord, MemberProfile, Notification as HubNotification, Post, PostAttachment, Show, Transaction, User } from './data';
 import { ApiClient, ApiError } from './api-client';
 
 export const TOKEN_KEY = 'so_hub_token';
@@ -202,4 +202,7 @@ export class HubSession {
   updateTransaction = async (id: string, patch: Partial<Transaction>) => (await this.authorized<{ transaction: Transaction }>(`/transactions/${encodeURIComponent(id)}`, 'PATCH', patch)).result.transaction;
   deleteTransaction = async (id: string) => { await this.authorized<{ success: boolean }>(`/transactions/${encodeURIComponent(id)}`, 'DELETE'); };
   createInvoice = async (params: { eventId: string; type: string; customLineItems?: { description: string; amount: number }[]; customTotal?: number }) => (await this.authorized<{ invoice: Invoice }>('/invoices', 'POST', params)).result.invoice;
+  mcpConfig = async () => (await this.authorized<McpConfigResponse>('/admin/mcp/config', 'GET')).result;
+  createMcpToken = async (params: { name: string; scopes: McpScope[]; expiresInDays?: number | null }) => (await this.authorized<{ token: string; record: McpTokenRecord }>('/admin/mcp/tokens', 'POST', params)).result;
+  revokeMcpToken = async (id: string) => (await this.authorized<{ success: boolean; record: McpTokenRecord }>(`/admin/mcp/tokens/${encodeURIComponent(id)}`, 'DELETE')).result.record;
 }

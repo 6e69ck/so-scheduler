@@ -500,6 +500,8 @@ export function planProdToV2Sync(params: {
         if (existingShow.v2GoingUserIds !== undefined) setPatch.v2GoingUserIds = existingShow.v2GoingUserIds;
         if (existingShow.v2NoUserIds !== undefined) setPatch.v2NoUserIds = existingShow.v2NoUserIds;
         if (existingShow.legacyImportId) setPatch.legacyImportId = existingShow.legacyImportId;
+        const effectiveShow = { ...prodShow, ...setPatch };
+        const effectiveMapped = legacyEventToV2(effectiveShow, roster);
         operations.push({
           collection: 'shows',
           kind: 'update',
@@ -511,8 +513,26 @@ export function planProdToV2Sync(params: {
           targetCollection: 'shows',
           _id: prodShow._id,
           mode: 'exact-prod-fields',
-          prodRecord: prodShow,
+          prodRecord: setPatch,
         });
+        if (existingHubEvent) {
+          const eventPatch: Record<string, any> = {};
+          for (const field of ['title', 'startsAt', 'endsAt', 'location', 'capacity', 'arrivalLeadMinutes'] as const) {
+            if (!ejsonEqual(existingHubEvent[field], effectiveMapped[field])) {
+              eventPatch[field] = effectiveMapped[field];
+            }
+          }
+          if (Object.keys(eventPatch).length > 0) {
+            updatedMappedEvents++;
+            operations.push({
+              collection: 'events',
+              kind: 'update',
+              filter: { _id: existingHubEvent._id },
+              set: eventPatch,
+            });
+          }
+        }
+        showRefreshedFromProd = true;
       } else {
         rawSync.events.preservedLocalEdits++;
         const backfilledFields: string[] = [];
@@ -574,22 +594,6 @@ export function planProdToV2Sync(params: {
           kind: 'update',
           filter: { _id: prodShow._id },
           set: { v2EventId: mapped.id },
-        });
-      }
-    } else if (showRefreshedFromProd) {
-      const eventPatch: Record<string, any> = {};
-      for (const field of ['title', 'startsAt', 'endsAt', 'location', 'capacity', 'arrivalLeadMinutes'] as const) {
-        if (!ejsonEqual(existingHubEvent[field], mapped[field])) {
-          eventPatch[field] = mapped[field];
-        }
-      }
-      if (Object.keys(eventPatch).length > 0) {
-        updatedMappedEvents++;
-        operations.push({
-          collection: 'events',
-          kind: 'update',
-          filter: { _id: existingHubEvent._id },
-          set: eventPatch,
         });
       }
     }

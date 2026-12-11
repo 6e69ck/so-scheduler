@@ -1,0 +1,7 @@
+# MCP connector & OAuth 2.1
+
+- [stated] (2026-12-11) Provide an MCP connector for agents (ChatGPT, Meta Muse, and local clients) to read/create/update shows and read/create invoices using OAuth 2.1, with show deletion (`shows:delete`) disallowed in MCP.
+- [observed] (2026-12-11) Implemented stateless Streamable HTTP MCP at `POST /mcp` in [`so-api-v2/src/mcp-routes.ts`](../../../../so-api-v2/src/mcp-routes.ts), OAuth 2.1 + PKCE (`S256`) + Dynamic Client Registration in [`so-api-v2/src/mcp-oauth.ts`](../../../../so-api-v2/src/mcp-oauth.ts), and SHA-256 hashed revocable token + audit log storage (`mcpTokens`, `mcpOAuthClients`, `mcpOAuthCodes`, `mcpAuditLogs`) in [`so-api-v2/src/mcp-auth.ts`](../../../../so-api-v2/src/mcp-auth.ts).
+- [observed] (2026-12-11) Exposes 7 tools (`list_shows`, `get_show`, `create_show`, `update_show`, `list_invoices`, `get_invoice`, `create_invoice`) backed by shared domain operations from [`so-api-v2/src/admin-routes.ts`](../../../../so-api-v2/src/admin-routes.ts) and gated by live admin RBAC and scopes (`shows:read`, `shows:write`, `invoices:read`, `invoices:write`).
+- [observed] (2026-12-11) Local CLI/desktop setup is provided by [`scripts/setup-mcp.mjs`](../../../../scripts/setup-mcp.mjs) (`pnpm mcp:setup`) and [`so-api-v2/scripts/mcp-bridge.mjs`](../../../../so-api-v2/scripts/mcp-bridge.mjs), defaulting to local V2 (`http://localhost:4100/mcp`).
+- Related: [Hub Settings MCP UI](../so-hub-app-v2/hub-settings-mcp.md), [Admin role persistence](../../decisions/admin-role-persistence.md).

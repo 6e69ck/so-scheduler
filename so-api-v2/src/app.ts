@@ -7,6 +7,9 @@ import { createDemoStore } from './demo-data.js';
 import { createAuthToken, hashPassword, verifyAuthToken, verifyPassword } from './auth.js';
 import { EventModel, NotificationModel, PostModel, PushTokenModel, UserModel } from './db.js';
 import { publicEvent, registerAdminRoutes } from './admin-routes.js';
+import { createMcpAuthStore } from './mcp-auth.js';
+import { registerMcpOAuthRoutes } from './mcp-oauth.js';
+import { registerMcpRoutes } from './mcp-routes.js';
 import { isActiveAccount, normalizeAccountStatus, type Attachment, type DemoStore, type Event, type Notification, type Post, type User } from './types.js';
 
 const hexId = () => randomBytes(4).toString('hex');
@@ -35,6 +38,16 @@ export function createApp(store: DemoStore = createDemoStore(), options: { requi
       return (doc as unknown as User) || null;
     }
     return store.users.find((u) => u.id === id) || null;
+  }
+
+  async function findUserByEmail(identifier: string): Promise<User | null> {
+    const key = clean(identifier).toLowerCase();
+    if (!key) return null;
+    if (isMongoActive()) {
+      const doc = await UserModel.findOne({ $or: [{ email: key }, { username: key }] }).lean();
+      return (doc as unknown as User) || null;
+    }
+    return store.users.find((u) => u.email === key || u.username === key) || null;
   }
 
   async function hiddenEventUserIds(viewer: User, events: Event[] = []): Promise<Set<string>> {
@@ -174,7 +187,7 @@ export function createApp(store: DemoStore = createDemoStore(), options: { requi
   app.use(express.json({ limit: '1mb' }));
   app.use((req, res, next) => {
     res.header('Access-Control-Allow-Origin', '*');
-    res.header('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-demo-user-id');
+    res.header('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-demo-user-id, Mcp-Session-Id, MCP-Protocol-Version');
     res.header('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
     if (req.method === 'OPTIONS') return res.sendStatus(204);
     next();
@@ -182,10 +195,13 @@ export function createApp(store: DemoStore = createDemoStore(), options: { requi
   // The prototype store is useful in tests, but a live API must never silently
   // switch to temporary memory data after MongoDB disconnects.
   if (options.requireMongo) {
-    app.use('/api/v2', (_req, res, next) => {
+    const requireDb = (_req: Request, res: Response, next: () => void) => {
       if (!isMongoActive()) return res.status(503).json({ error: "Can't reach server" });
       next();
-    });
+    };
+    app.use('/api/v2', requireDb);
+    app.use('/mcp', requireDb);
+    app.use('/oauth', requireDb);
   }
 
   const media = registerMediaRoutes(app, { requireAdmin, requireApproved, store }, { disableCleanup: options.disableMediaCleanup });
@@ -527,6 +543,9 @@ export function createApp(store: DemoStore = createDemoStore(), options: { requi
   });
 
   const adminRoutes = registerAdminRoutes(app, { store, isMongoActive, requireApproved, requireAdmin });
+  const mcpAuth = createMcpAuthStore(isMongoActive);
+  registerMcpOAuthRoutes(app, { mcpAuth, findUserByEmail, findUserById });
+  registerMcpRoutes(app, { mcpAuth, adminDomain: adminRoutes, findUserById, requireAdmin });
 
   app.post('/api/v2/events/:id/rsvp', async (req, res) => {
     const user = await requireApproved(req, res);
