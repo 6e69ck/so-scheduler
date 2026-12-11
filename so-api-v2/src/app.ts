@@ -25,7 +25,7 @@ function directoryUser(target: User, viewer: User) {
   return directory;
 }
 
-export function createApp(store: DemoStore = createDemoStore(), options: { requireMongo?: boolean } = {}) {
+export function createApp(store: DemoStore = createDemoStore(), options: { requireMongo?: boolean; disableMediaCleanup?: boolean } = {}) {
   const isMongoActive = () => mongoose.connection.readyState === 1;
   const demoPushTokens = new Map<string, { userId: string; platform: 'ios' | 'android' }>();
 
@@ -188,7 +188,7 @@ export function createApp(store: DemoStore = createDemoStore(), options: { requi
     });
   }
 
-  const media = registerMediaRoutes(app, { requireAdmin, requireApproved, store });
+  const media = registerMediaRoutes(app, { requireAdmin, requireApproved, store }, { disableCleanup: options.disableMediaCleanup });
   registerReceiptRoutes(app, { requireAdmin, requireApproved });
 
   app.get('/health', (_req, res) => {

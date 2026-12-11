@@ -55,7 +55,7 @@ export function registerMediaRoutes(app: Express, guards: {
   requireAdmin: (req: Request, res: Response) => Promise<User | null>;
   requireApproved: (req: Request, res: Response) => Promise<User | null>;
   store?: Pick<DemoStore, 'posts'>;
-}, options: { repository?: MediaRepository; storage?: () => MediaStorage | null; now?: () => number; cleanupIntervalMs?: number } = {}) {
+}, options: { repository?: MediaRepository; storage?: () => MediaStorage | null; now?: () => number; cleanupIntervalMs?: number; disableCleanup?: boolean } = {}) {
   const repository = options.repository || createMediaRepository(guards.store);
   const getStorage = options.storage || storage;
   const now = options.now || Date.now;
@@ -91,9 +91,13 @@ export function registerMediaRoutes(app: Express, guards: {
       }
     } finally { cleaning = false; }
   }
-  const interval = setInterval(() => { void cleanup().catch(() => {}); }, options.cleanupIntervalMs ?? 60_000);
-  interval.unref();
-  void cleanup().catch(() => {});
+  const interval = options.disableCleanup
+    ? null
+    : setInterval(() => { void cleanup().catch(() => {}); }, options.cleanupIntervalMs ?? 60_000);
+  if (interval) {
+    interval.unref();
+    void cleanup().catch(() => {});
+  }
   const route = (admin: boolean, work: (req: Request, res: Response, user: User, backend: MediaStorage) => Promise<unknown>) => async (req: Request, res: Response) => {
     const user = await (admin ? guards.requireAdmin : guards.requireApproved)(req, res);
     if (!user) return;
@@ -175,7 +179,7 @@ export function registerMediaRoutes(app: Express, guards: {
   }));
   return {
     cleanup,
-    stopCleanup: () => clearInterval(interval),
+    stopCleanup: () => { if (interval) clearInterval(interval); },
     async claimAttachments(attachments: Attachment[]): Promise<string | null> {
       const keys = [...new Set(attachments.filter((attachment) => attachment.url.startsWith('r2://')).map((attachment) => attachment.url.slice(5)))];
       if (!keys.length) return null;
