@@ -1,13 +1,23 @@
-# Soaring Eagles Hub V2 — website prototype
+# Soaring Eagles Hub V2 — Web App (`so-hub-site-v2`)
 
-Static Astro site with Tailwind 4 and a React island for the interactive member workspace. It is independent of the production Next.js apps.
+Static Astro site with Tailwind 4 and React islands backed by `so-api-v2` (`PUBLIC_API_BASE_URL`).
 
-## Run
+## Features
 
-From the monorepo root, install dependencies with `pnpm install`, then `pnpm --filter so-hub-site-v2 dev`. Open `http://localhost:4321`.
+- Bearer JWT login, member registration, approval/suspension gating, and offline recovery.
+- **Home:** Active Show card (arrival time, show time, Google Maps link, client `tel:`/`mailto:`, staffing badge), info/event feed with Markdown rendering, R2 signed media reads & YouTube embeds, attendee avatar stacks, optimistic Going/No RSVPs, and Admin post create/edit/delete.
+- **Shows:** Collapsible month calendar, past show history + month filter, show details modal with Going/Not going/Pending roster, clickable member profiles, and Admin Show Editor, Re-notify, Transactions, and Invoices.
+- **Notifications:** Unread badges, mark-as-read, jump to linked event/post.
+- **Receipts / Accounting:** Member receipt & reimbursement list; Admin pending totals, signed receipt image inspection, and audited amendments.
+- **Management, Profile & Hub Settings:** User/access management (with legacy approval grouping), editable profile + canvas square avatar resize, and Admin-only Hub Settings for MCP OAuth 2.1, scoped tokens, and audit logs.
 
-The site works with bundled sample data. To connect it to the prototype API, set `PUBLIC_API_BASE_URL=http://localhost:4100/api/v2` when starting the web dev server. The API is only for local prototyping and has no production authentication or persistence.
+## Run & Build
 
-## Prototype scope
+From the monorepo root:
+```bash
+pnpm dev:v2:site          # dev server at http://localhost:4321
+pnpm --dir so-hub-site-v2 check
+pnpm --dir so-hub-site-v2 build
+```
 
-Home, Notifications, and Events tabs; linked and standalone event posts; info posts; responsive cards; a collapsible calendar; and RSVP interactions. No real account login, upload, push notification, or data migration is performed here.
+Set `PUBLIC_API_BASE_URL=https://<your-v2-api-domain>` in root `.env` before running `build` for staging/production.
