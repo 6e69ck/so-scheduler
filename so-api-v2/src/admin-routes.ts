@@ -1,4 +1,7 @@
 import { arrivalLead, arrivalTime, selectActiveShow, validArrivalLead } from './active-show.js';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { INVOICE_VIEW_CSP, renderPublicInvoiceHtml } from './invoice-view.js';
 import { randomBytes } from 'node:crypto';
 import type { Express, Request, Response } from 'express';
@@ -112,7 +115,7 @@ export function computePublicInvoice(raw: Raw) {
   const surchargeItems = Array.isArray(source.surcharges) ? source.surcharges.map((item: Raw) => {
     const value = clean(item.value);
     const numeric = Number.parseFloat(value) || 0;
-    return { description: `${clean(item.name)} surcharge${value.endsWith('%') ? ` (${value})` : ''}`,
+    return { description: `${clean(item.name)} Surcharge${value.endsWith('%') ? ` (${value})` : ''}`,
       amount: value.endsWith('%') ? base * numeric / 100 : numeric };
   }) : [];
   const contractTotal = base + surchargeItems.reduce((sum: number, item: Raw) => sum + item.amount, 0);
@@ -664,6 +667,16 @@ export function registerAdminRoutes(app: Express, context: {
       ? await financialCollection('invoices').findOne({ hash }) as Raw | null
       : [...localInvoices.values()].find((invoice) => invoice.hash === hash) || null;
   };
+  const logoPath = [
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../so-scheduling/public/logo.jpg'),
+    path.resolve(process.cwd(), '../so-scheduling/public/logo.jpg'),
+    path.resolve(process.cwd(), 'so-scheduling/public/logo.jpg'),
+  ].find((candidate) => existsSync(candidate)) || null;
+  app.get('/api/v2/invoices/public/logo.jpg', (_req, res) => {
+    if (!logoPath) return res.status(404).send('Logo not found');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    return res.sendFile(logoPath);
+  });
   app.get('/api/v2/invoices/public/:hash', async (req, res) => {
     const invoice = await findPublicInvoice(req.params.hash);
     return invoice ? res.json({ invoice: publicInvoice(invoice) }) : res.status(404).json({ error: 'Invoice not found' });

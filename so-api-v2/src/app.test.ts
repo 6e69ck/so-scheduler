@@ -293,10 +293,11 @@ test('event details keep show and finance private while admin edits remain linke
   assert.equal(publicView.status, 200);
   const publicHtml = await publicView.text();
   assert.equal(publicHtml.includes('Private notes'), false);
-  assert.equal(publicHtml.includes('The Soaring Eagles'), true);
+  assert.equal(publicHtml.includes('The <span class="pink">Soaring Eagles</span>'), true);
   assert.equal(publicHtml.includes('Terms and Conditions'), true);
-  assert.equal(publicHtml.includes('Contract Agreement'), true);
-  assert.equal(publicHtml.includes('Print / Save PDF'), true);
+  assert.equal(publicHtml.includes('CONTRACT AGREEMENT'), true);
+  assert.equal(publicHtml.includes('Print'), true);
+  assert.equal((await fetch(`${base}/api/v2/invoices/public/logo.jpg`)).status, 200);
   assert.equal((await fetch(`${base}/api/v2/invoices/public/not-a-valid-hash/view`)).status, 404);
   const remainingResponse = await fetch(`${base}/api/v2/invoices`, {
     method: 'POST', headers: adminHeaders, body: JSON.stringify({ eventId: event.id, type: 'remaining' }),
