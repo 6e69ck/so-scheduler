@@ -65,10 +65,32 @@ export function extractYouTubeId(url: string): string | null {
 }
 
 export function staffingBadgeClass(assigned: number, needed: number | null | undefined): string {
-  if (!needed || needed <= 0) return 'border-white/15 bg-white/5 text-[#9eafac]';
-  if (assigned >= needed) return 'border-[#55d6a2]/40 bg-[#55d6a2]/15 text-[#7de5b8]';
-  if (assigned > 0) return 'border-amber-400/40 bg-amber-400/15 text-amber-200';
-  return 'border-rose-400/40 bg-rose-400/15 text-rose-200';
+  if (!needed || needed <= 0) return 'border-[#313244] bg-[#313244]/50 text-[#a6adc8]';
+  if (assigned >= needed) return 'border-[#a6e3a1]/40 bg-[#a6e3a1]/15 text-[#a6e3a1]';
+  if (assigned > 0) return 'border-[#f9e2af]/40 bg-[#f9e2af]/15 text-[#f9e2af]';
+  return 'border-[#f38ba8]/40 bg-[#f38ba8]/15 text-[#f38ba8]';
+}
+
+export function torontoWallClockToIso(day: string, clock: string): string {
+  const desired = Date.parse(`${day}T${clock}:00Z`);
+  if (!Number.isFinite(desired)) throw new Error('Invalid date or time');
+  let candidate = desired;
+  const fmt = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Toronto',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  });
+  for (let i = 0; i < 3; i++) {
+    const parts = fmt.formatToParts(new Date(candidate));
+    const get = (k: string) => parts.find((p) => p.type === k)?.value || '00';
+    const actualAsUtc = Date.parse(`${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}:00Z`);
+    candidate += desired - actualAsUtc;
+  }
+  return new Date(candidate).toISOString();
 }
 
 export function formatCadCents(cents: number): string {

@@ -168,10 +168,12 @@ export type ReceiptRecord = {
   id: string;
   version: number;
   userId: string;
+  userDisplayName?: string;
   submittedBy: string;
   amountCents: number;
   currency: 'CAD' | string;
   submittedAt: string;
+  updatedAt?: string;
   transactionDate: string | null;
   receiptDate: string;
   description: string;
@@ -181,12 +183,10 @@ export type ReceiptRecord = {
 };
 
 export type ReceiptUserSummary = {
-  userId: string;
+  id: string;
   displayName: string;
-  fullName: string;
-  pendingCount: number;
-  pendingAmountCents: number;
-  lastReimbursedAt: string;
+  pendingCents: number;
+  lastReimbursementAt: string | null;
 };
 
 export type ReimbursementRecord = {

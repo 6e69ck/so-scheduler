@@ -7,7 +7,7 @@ function SectionToggle({ title, open, onToggle }: { title: string; open: boolean
     <button
       type="button"
       onClick={onToggle}
-      className="flex w-full items-center justify-between rounded border border-white/10 bg-[#0b1716] px-3 py-2 text-xs font-semibold text-[#d5dfd6]"
+      className="flex w-full items-center justify-between rounded border border-[#313244] bg-[#1e1e2e] px-3 py-2 text-xs font-semibold text-[#cdd6f4]"
     >
       <span>{title}</span>
       {open ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
@@ -147,23 +147,23 @@ export function ShowEditorModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4" onClick={onClose}>
-      <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-lg border border-white/10 bg-[#112320] p-5" onClick={(e) => e.stopPropagation()}>
-        <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
-          <h3 className="text-base font-semibold text-[#f5f4ed]">{mode === 'create' ? 'New Show' : 'Edit Show'}</h3>
-          <button type="button" onClick={onClose} aria-label="Close" className="rounded p-1 text-[#9eafac] hover:bg-white/5">
+      <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-lg border border-[#313244] bg-[#181825] p-5" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-4 flex items-center justify-between border-b border-[#313244] pb-3">
+          <h3 className="text-base font-semibold text-[#cdd6f4]">{mode === 'create' ? 'New Show' : 'Edit Show'}</h3>
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded p-1 text-[#a6adc8] hover:bg-[#313244]">
             <X size={18} />
           </button>
         </div>
 
-        {error ? <div className="mb-3 rounded border border-rose-400/40 bg-rose-950/50 p-2.5 text-xs text-rose-200">{error}</div> : null}
+        {error ? <div className="mb-3 rounded border border-[#f38ba8]/40 bg-[#f38ba8]/10 p-2.5 text-xs text-[#f38ba8]">{error}</div> : null}
 
         <form onSubmit={(e) => { void handleSubmit(e); }} className="space-y-3">
           <div>
-            <label className="mb-1 block text-xs text-[#9eafac]">Linked Parent Show (optional)</label>
+            <label className="mb-1 block text-xs text-[#a6adc8]">Linked Parent Show (optional)</label>
             <select
               value={linkedId}
               onChange={(e) => setLinkedId(e.target.value)}
-              className="w-full rounded border border-white/15 bg-[#0b1716] px-3 py-2 text-sm text-[#f5f4ed]"
+              className="w-full rounded border border-[#313244] bg-[#1e1e2e] px-3 py-2 text-sm text-[#cdd6f4]"
             >
               <option value="">Standalone / Top-level show</option>
               {topLevelParents.map((s) => (
@@ -172,24 +172,24 @@ export function ShowEditorModal({
                 </option>
               ))}
             </select>
-            {parentShow ? <p className="mt-1 text-[11px] text-[#55d6a2]">Billing, client contact, and pricing are inherited from parent show.</p> : null}
+            {parentShow ? <p className="mt-1 text-[11px] text-[#cba6f7]">Billing, client contact, and pricing are inherited from parent show.</p> : null}
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs text-[#9eafac]">Show Title</label>
-              <input type="text" required value={showTitle} onChange={(e) => setShowTitle(e.target.value)} className="w-full rounded border border-white/15 bg-[#0b1716] px-3 py-2 text-sm text-[#f5f4ed]" />
+              <label className="mb-1 block text-xs text-[#a6adc8]">Show Title</label>
+              <input type="text" required value={showTitle} onChange={(e) => setShowTitle(e.target.value)} className="w-full rounded border border-[#313244] bg-[#1e1e2e] px-3 py-2 text-sm text-[#cdd6f4]" />
             </div>
             <div>
-              <label className="mb-1 block text-xs text-[#9eafac]">Location</label>
-              <input type="text" value={location} onChange={(e) => setLocation(e.target.value)} className="w-full rounded border border-white/15 bg-[#0b1716] px-3 py-2 text-sm text-[#f5f4ed]" />
+              <label className="mb-1 block text-xs text-[#a6adc8]">Location</label>
+              <input type="text" value={location} onChange={(e) => setLocation(e.target.value)} className="w-full rounded border border-[#313244] bg-[#1e1e2e] px-3 py-2 text-sm text-[#cdd6f4]" />
             </div>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs text-[#9eafac]">Scheduling Status</label>
-              <select value={status} onChange={(e) => setStatus(e.target.value as Show['status'])} className="w-full rounded border border-white/15 bg-[#0b1716] px-3 py-2 text-sm text-[#f5f4ed]">
+              <label className="mb-1 block text-xs text-[#a6adc8]">Scheduling Status</label>
+              <select value={status} onChange={(e) => setStatus(e.target.value as Show['status'])} className="w-full rounded border border-[#313244] bg-[#1e1e2e] px-3 py-2 text-sm text-[#cdd6f4]">
                 <option value="None">None</option>
                 <option value="Planning">Planning</option>
                 <option value="Confirmed">Confirmed</option>
@@ -197,8 +197,8 @@ export function ShowEditorModal({
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs text-[#9eafac]">Hub Visibility</label>
-              <select value={hubStatus} onChange={(e) => setHubStatus(e.target.value as 'draft' | 'published')} className="w-full rounded border border-white/15 bg-[#0b1716] px-3 py-2 text-sm text-[#f5f4ed]">
+              <label className="mb-1 block text-xs text-[#a6adc8]">Hub Visibility</label>
+              <select value={hubStatus} onChange={(e) => setHubStatus(e.target.value as 'draft' | 'published')} className="w-full rounded border border-[#313244] bg-[#1e1e2e] px-3 py-2 text-sm text-[#cdd6f4]">
                 <option value="published">Published (team visible)</option>
                 <option value="draft">Draft (admins only)</option>
               </select>
@@ -207,99 +207,99 @@ export function ShowEditorModal({
 
           <SectionToggle title="Date & Time" open={openDate} onToggle={() => setOpenDate(!openDate)} />
           {openDate ? (
-            <div className="grid gap-3 rounded border border-white/10 bg-[#0b1716] p-3 sm:grid-cols-2">
+            <div className="grid gap-3 rounded border border-[#313244] bg-[#1e1e2e] p-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-[11px] text-[#9eafac]">Date</label>
-                <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} className="w-full rounded border border-white/15 bg-[#112320] px-2.5 py-1.5 text-sm text-[#f5f4ed]" />
+                <label className="mb-1 block text-[11px] text-[#a6adc8]">Date</label>
+                <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} className="w-full rounded border border-[#313244] bg-[#181825] px-2.5 py-1.5 text-sm text-[#cdd6f4]" />
               </div>
               <div>
-                <label className="mb-1 block text-[11px] text-[#9eafac]">End Date (multi-day optional)</label>
-                <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-full rounded border border-white/15 bg-[#112320] px-2.5 py-1.5 text-sm text-[#f5f4ed]" />
+                <label className="mb-1 block text-[11px] text-[#a6adc8]">End Date (multi-day optional)</label>
+                <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-full rounded border border-[#313244] bg-[#181825] px-2.5 py-1.5 text-sm text-[#cdd6f4]" />
               </div>
               <div>
-                <label className="mb-1 block text-[11px] text-[#9eafac]">Start Time (Toronto)</label>
-                <input type="time" required value={startTime} onChange={(e) => setStartTime(e.target.value)} className="w-full rounded border border-white/15 bg-[#112320] px-2.5 py-1.5 text-sm text-[#f5f4ed]" />
+                <label className="mb-1 block text-[11px] text-[#a6adc8]">Start Time (Toronto)</label>
+                <input type="time" required value={startTime} onChange={(e) => setStartTime(e.target.value)} className="w-full rounded border border-[#313244] bg-[#181825] px-2.5 py-1.5 text-sm text-[#cdd6f4]" />
               </div>
               <div>
-                <label className="mb-1 block text-[11px] text-[#9eafac]">End Time (Toronto)</label>
-                <input type="time" required value={endTime} onChange={(e) => setEndTime(e.target.value)} className="w-full rounded border border-white/15 bg-[#112320] px-2.5 py-1.5 text-sm text-[#f5f4ed]" />
+                <label className="mb-1 block text-[11px] text-[#a6adc8]">End Time (Toronto)</label>
+                <input type="time" required value={endTime} onChange={(e) => setEndTime(e.target.value)} className="w-full rounded border border-[#313244] bg-[#181825] px-2.5 py-1.5 text-sm text-[#cdd6f4]" />
               </div>
               <div className="sm:col-span-2">
-                <label className="mb-1 block text-[11px] text-[#9eafac]">Arrival Lead Override (minutes; blank = default 30m)</label>
-                <input type="number" min={0} max={1440} value={arrivalLead} onChange={(e) => setArrivalLead(e.target.value)} placeholder="30" className="w-full rounded border border-white/15 bg-[#112320] px-2.5 py-1.5 text-sm text-[#f5f4ed]" />
+                <label className="mb-1 block text-[11px] text-[#a6adc8]">Arrival Lead Override (minutes; blank = default 30m)</label>
+                <input type="number" min={0} max={1440} value={arrivalLead} onChange={(e) => setArrivalLead(e.target.value)} placeholder="30" className="w-full rounded border border-[#313244] bg-[#181825] px-2.5 py-1.5 text-sm text-[#cdd6f4]" />
               </div>
             </div>
           ) : null}
 
           <SectionToggle title="Staffing, Gear & Notes" open={openStaff} onToggle={() => setOpenStaff(!openStaff)} />
           {openStaff ? (
-            <div className="space-y-3 rounded border border-white/10 bg-[#0b1716] p-3">
+            <div className="space-y-3 rounded border border-[#313244] bg-[#1e1e2e] p-3">
               <div>
-                <label className="mb-1 block text-[11px] text-[#9eafac]">Needed People</label>
-                <input type="number" min={0} value={neededPeople} onChange={(e) => setNeededPeople(e.target.value)} className="w-full rounded border border-white/15 bg-[#112320] px-2.5 py-1.5 text-sm text-[#f5f4ed]" />
+                <label className="mb-1 block text-[11px] text-[#a6adc8]">Needed People</label>
+                <input type="number" min={0} value={neededPeople} onChange={(e) => setNeededPeople(e.target.value)} className="w-full rounded border border-[#313244] bg-[#181825] px-2.5 py-1.5 text-sm text-[#cdd6f4]" />
               </div>
               <div>
-                <label className="mb-1 block text-[11px] text-[#9eafac]">Assigned Staff (comma-separated names)</label>
-                <input type="text" value={staffText} onChange={(e) => setStaffText(e.target.value)} className="w-full rounded border border-white/15 bg-[#112320] px-2.5 py-1.5 text-sm text-[#f5f4ed]" />
+                <label className="mb-1 block text-[11px] text-[#a6adc8]">Assigned Staff (comma-separated names)</label>
+                <input type="text" value={staffText} onChange={(e) => setStaffText(e.target.value)} className="w-full rounded border border-[#313244] bg-[#181825] px-2.5 py-1.5 text-sm text-[#cdd6f4]" />
                 <div className="mt-1.5 flex flex-wrap gap-1">
                   {users.slice(0, 12).map((u) => (
-                    <button key={u.id} type="button" onClick={() => addStaffMember(u.displayName)} className="rounded border border-white/10 bg-[#112320] px-2 py-0.5 text-[11px] text-[#9eafac] hover:text-[#55d6a2]">
+                    <button key={u.id} type="button" onClick={() => addStaffMember(u.displayName)} className="rounded border border-[#313244] bg-[#181825] px-2 py-0.5 text-[11px] text-[#a6adc8] hover:text-[#cba6f7]">
                       + {u.displayName}
                     </button>
                   ))}
                 </div>
               </div>
               <div>
-                <label className="mb-1 block text-[11px] text-[#9eafac]">Gear (comma-separated)</label>
-                <input type="text" value={gearText} onChange={(e) => setGearText(e.target.value)} className="w-full rounded border border-white/15 bg-[#112320] px-2.5 py-1.5 text-sm text-[#f5f4ed]" />
+                <label className="mb-1 block text-[11px] text-[#a6adc8]">Gear (comma-separated)</label>
+                <input type="text" value={gearText} onChange={(e) => setGearText(e.target.value)} className="w-full rounded border border-[#313244] bg-[#181825] px-2.5 py-1.5 text-sm text-[#cdd6f4]" />
               </div>
               <div>
-                <label className="mb-1 block text-[11px] text-[#9eafac]">Public Hub Description</label>
-                <textarea rows={2} value={hubDescription} onChange={(e) => setHubDescription(e.target.value)} className="w-full rounded border border-white/15 bg-[#112320] px-2.5 py-1.5 text-sm text-[#f5f4ed]" />
+                <label className="mb-1 block text-[11px] text-[#a6adc8]">Public Hub Description</label>
+                <textarea rows={2} value={hubDescription} onChange={(e) => setHubDescription(e.target.value)} className="w-full rounded border border-[#313244] bg-[#181825] px-2.5 py-1.5 text-sm text-[#cdd6f4]" />
               </div>
               <div>
-                <label className="mb-1 block text-[11px] text-[#9eafac]">Private Admin Notes</label>
-                <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full rounded border border-white/15 bg-[#112320] px-2.5 py-1.5 text-sm text-[#f5f4ed]" />
+                <label className="mb-1 block text-[11px] text-[#a6adc8]">Private Admin Notes</label>
+                <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full rounded border border-[#313244] bg-[#181825] px-2.5 py-1.5 text-sm text-[#cdd6f4]" />
               </div>
             </div>
           ) : null}
 
           <SectionToggle title="Client Contact" open={openClient} onToggle={() => setOpenClient(!openClient)} />
           {openClient ? (
-            <div className="grid gap-2.5 rounded border border-white/10 bg-[#0b1716] p-3 sm:grid-cols-2">
-              <input disabled={!!parentShow} placeholder="Client Name" value={parentShow ? parentShow.clientName : clientName} onChange={(e) => setClientName(e.target.value)} className="rounded border border-white/15 bg-[#112320] px-2.5 py-1.5 text-sm text-[#f5f4ed] disabled:opacity-50" />
-              <input disabled={!!parentShow} placeholder="Company Name" value={parentShow ? parentShow.companyName : companyName} onChange={(e) => setCompanyName(e.target.value)} className="rounded border border-white/15 bg-[#112320] px-2.5 py-1.5 text-sm text-[#f5f4ed] disabled:opacity-50" />
-              <input disabled={!!parentShow} placeholder="Client Phone" value={parentShow ? parentShow.clientPhone : clientPhone} onChange={(e) => setClientPhone(e.target.value)} className="rounded border border-white/15 bg-[#112320] px-2.5 py-1.5 text-sm text-[#f5f4ed] disabled:opacity-50" />
-              <input disabled={!!parentShow} placeholder="Client Email" value={parentShow ? parentShow.clientEmail : clientEmail} onChange={(e) => setClientEmail(e.target.value)} className="rounded border border-white/15 bg-[#112320] px-2.5 py-1.5 text-sm text-[#f5f4ed] disabled:opacity-50" />
-              <input disabled={!!parentShow} placeholder="Sales Associate" value={parentShow ? parentShow.salesAssoc : salesAssoc} onChange={(e) => setSalesAssoc(e.target.value)} className="rounded border border-white/15 bg-[#112320] px-2.5 py-1.5 text-sm text-[#f5f4ed] disabled:opacity-50 sm:col-span-2" />
+            <div className="grid gap-2.5 rounded border border-[#313244] bg-[#1e1e2e] p-3 sm:grid-cols-2">
+              <input disabled={!!parentShow} placeholder="Client Name" value={parentShow ? parentShow.clientName : clientName} onChange={(e) => setClientName(e.target.value)} className="rounded border border-[#313244] bg-[#181825] px-2.5 py-1.5 text-sm text-[#cdd6f4] disabled:opacity-50" />
+              <input disabled={!!parentShow} placeholder="Company Name" value={parentShow ? parentShow.companyName : companyName} onChange={(e) => setCompanyName(e.target.value)} className="rounded border border-[#313244] bg-[#181825] px-2.5 py-1.5 text-sm text-[#cdd6f4] disabled:opacity-50" />
+              <input disabled={!!parentShow} placeholder="Client Phone" value={parentShow ? parentShow.clientPhone : clientPhone} onChange={(e) => setClientPhone(e.target.value)} className="rounded border border-[#313244] bg-[#181825] px-2.5 py-1.5 text-sm text-[#cdd6f4] disabled:opacity-50" />
+              <input disabled={!!parentShow} placeholder="Client Email" value={parentShow ? parentShow.clientEmail : clientEmail} onChange={(e) => setClientEmail(e.target.value)} className="rounded border border-[#313244] bg-[#181825] px-2.5 py-1.5 text-sm text-[#cdd6f4] disabled:opacity-50" />
+              <input disabled={!!parentShow} placeholder="Sales Associate" value={parentShow ? parentShow.salesAssoc : salesAssoc} onChange={(e) => setSalesAssoc(e.target.value)} className="rounded border border-[#313244] bg-[#181825] px-2.5 py-1.5 text-sm text-[#cdd6f4] disabled:opacity-50 sm:col-span-2" />
             </div>
           ) : null}
 
           <SectionToggle title="Billing & Price" open={openBilling} onToggle={() => setOpenBilling(!openBilling)} />
           {openBilling ? (
-            <div className="space-y-2.5 rounded border border-white/10 bg-[#0b1716] p-3">
+            <div className="space-y-2.5 rounded border border-[#313244] bg-[#1e1e2e] p-3">
               <div className="grid gap-2.5 sm:grid-cols-2">
-                <input disabled={!!parentShow} placeholder="Billing Name" value={parentShow ? parentShow.billingName : billingName} onChange={(e) => setBillingName(e.target.value)} className="rounded border border-white/15 bg-[#112320] px-2.5 py-1.5 text-sm text-[#f5f4ed] disabled:opacity-50" />
-                <input disabled={!!parentShow} placeholder="Billing Phone" value={parentShow ? parentShow.billingPhone : billingPhone} onChange={(e) => setBillingPhone(e.target.value)} className="rounded border border-white/15 bg-[#112320] px-2.5 py-1.5 text-sm text-[#f5f4ed] disabled:opacity-50" />
-                <input disabled={!!parentShow} placeholder="Billing Address" value={parentShow ? parentShow.billingAddress : billingAddress} onChange={(e) => setBillingAddress(e.target.value)} className="rounded border border-white/15 bg-[#112320] px-2.5 py-1.5 text-sm text-[#f5f4ed] disabled:opacity-50 sm:col-span-2" />
+                <input disabled={!!parentShow} placeholder="Billing Name" value={parentShow ? parentShow.billingName : billingName} onChange={(e) => setBillingName(e.target.value)} className="rounded border border-[#313244] bg-[#181825] px-2.5 py-1.5 text-sm text-[#cdd6f4] disabled:opacity-50" />
+                <input disabled={!!parentShow} placeholder="Billing Phone" value={parentShow ? parentShow.billingPhone : billingPhone} onChange={(e) => setBillingPhone(e.target.value)} className="rounded border border-[#313244] bg-[#181825] px-2.5 py-1.5 text-sm text-[#cdd6f4] disabled:opacity-50" />
+                <input disabled={!!parentShow} placeholder="Billing Address" value={parentShow ? parentShow.billingAddress : billingAddress} onChange={(e) => setBillingAddress(e.target.value)} className="rounded border border-[#313244] bg-[#181825] px-2.5 py-1.5 text-sm text-[#cdd6f4] disabled:opacity-50 sm:col-span-2" />
                 <div className="sm:col-span-2">
-                  <label className="mb-1 block text-[11px] text-[#9eafac]">Total Price ($)</label>
-                  <input disabled={!!parentShow} type="number" min={0} step="0.01" value={parentShow ? parentShow.totalPrice : totalPrice} onChange={(e) => setTotalPrice(e.target.value)} className="w-full rounded border border-white/15 bg-[#112320] px-2.5 py-1.5 text-sm text-[#f5f4ed] disabled:opacity-50" />
+                  <label className="mb-1 block text-[11px] text-[#a6adc8]">Total Price ($)</label>
+                  <input disabled={!!parentShow} type="number" min={0} step="0.01" value={parentShow ? parentShow.totalPrice : totalPrice} onChange={(e) => setTotalPrice(e.target.value)} className="w-full rounded border border-[#313244] bg-[#181825] px-2.5 py-1.5 text-sm text-[#cdd6f4] disabled:opacity-50" />
                 </div>
               </div>
               {!parentShow ? (
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] text-[#9eafac]">Surcharges</span>
-                    <button type="button" onClick={() => setSurcharges((prev) => [...prev, { name: '', value: '' }])} className="inline-flex items-center gap-1 text-[11px] text-[#55d6a2]">
+                    <span className="text-[11px] text-[#a6adc8]">Surcharges</span>
+                    <button type="button" onClick={() => setSurcharges((prev) => [...prev, { name: '', value: '' }])} className="inline-flex items-center gap-1 text-[11px] text-[#cba6f7]">
                       <Plus size={12} /> Add surcharge
                     </button>
                   </div>
                   {surcharges.map((s, idx) => (
                     <div key={idx} className="flex gap-2">
-                      <input placeholder="Name" value={s.name} onChange={(e) => setSurcharges((prev) => prev.map((it, i) => (i === idx ? { ...it, name: e.target.value } : it)))} className="flex-1 rounded border border-white/15 bg-[#112320] px-2 py-1 text-xs text-[#f5f4ed]" />
-                      <input placeholder="e.g. 15% or 100" value={s.value} onChange={(e) => setSurcharges((prev) => prev.map((it, i) => (i === idx ? { ...it, value: e.target.value } : it)))} className="w-28 rounded border border-white/15 bg-[#112320] px-2 py-1 text-xs text-[#f5f4ed]" />
-                      <button type="button" onClick={() => setSurcharges((prev) => prev.filter((_, i) => i !== idx))} className="text-rose-300"><Trash2 size={14} /></button>
+                      <input placeholder="Name" value={s.name} onChange={(e) => setSurcharges((prev) => prev.map((it, i) => (i === idx ? { ...it, name: e.target.value } : it)))} className="flex-1 rounded border border-[#313244] bg-[#181825] px-2 py-1 text-xs text-[#cdd6f4]" />
+                      <input placeholder="e.g. 15% or 100" value={s.value} onChange={(e) => setSurcharges((prev) => prev.map((it, i) => (i === idx ? { ...it, value: e.target.value } : it)))} className="w-28 rounded border border-[#313244] bg-[#181825] px-2 py-1 text-xs text-[#cdd6f4]" />
+                      <button type="button" onClick={() => setSurcharges((prev) => prev.filter((_, i) => i !== idx))} className="text-[#f38ba8]"><Trash2 size={14} /></button>
                     </div>
                   ))}
                 </div>
@@ -308,8 +308,8 @@ export function ShowEditorModal({
           ) : null}
 
           <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={onClose} className="rounded border border-white/15 px-4 py-2 text-xs font-semibold text-[#9eafac]">Cancel</button>
-            <button type="submit" disabled={busy} className="inline-flex items-center gap-2 rounded bg-[#55d6a2] px-5 py-2 text-xs font-bold text-[#092017] disabled:opacity-50">
+            <button type="button" onClick={onClose} className="rounded border border-[#313244] px-4 py-2 text-xs font-semibold text-[#a6adc8]">Cancel</button>
+            <button type="submit" disabled={busy} className="inline-flex items-center gap-2 rounded bg-[#cba6f7] px-5 py-2 text-xs font-bold text-[#11111b] disabled:opacity-50">
               {busy ? <Loader2 size={14} className="animate-spin" /> : null}
               {mode === 'create' ? 'Create Show' : 'Save Show'}
             </button>

@@ -93,6 +93,10 @@ export class HubApiClient {
     });
   }
 
+  me(token: string) {
+    return this.request<{ user: User }>('/auth/me', { token });
+  }
+
   bootstrap(token: string) {
     return this.request<Bootstrap>('/bootstrap', { token });
   }
@@ -208,11 +212,13 @@ export class HubApiClient {
     return this.request<{ user: User }>(`/management/users/${encodeURIComponent(id)}/access`, { method: 'PATCH', token, body: patch });
   }
 
-  listReceipts(token: string, params: { scope?: 'all' | 'mine'; showAll?: boolean; userId?: string } = {}) {
+  listReceipts(token: string, params: { scope?: 'all' | 'mine'; showAll?: boolean; userId?: string; sort?: 'date' | 'amount'; order?: 'asc' | 'desc' } = {}) {
     const qs = new URLSearchParams();
     if (params.scope) qs.set('scope', params.scope);
     if (params.showAll) qs.set('showAll', 'true');
     if (params.userId) qs.set('userId', params.userId);
+    if (params.sort) qs.set('sort', params.sort);
+    if (params.order) qs.set('order', params.order);
     const suffix = qs.toString() ? `?${qs.toString()}` : '';
     return this.request<{ receipts: ReceiptRecord[]; truncated?: boolean }>(`/receipts${suffix}`, { token });
   }
@@ -230,8 +236,8 @@ export class HubApiClient {
   }
 
   amendReceipt(token: string, id: string, patch: {
-    version: number;
-    expectedSubmittedAt: string;
+    expectedVersion: number;
+    expectedUpdatedAt: string;
     userId?: string;
     amountCents?: number;
     transactionDate?: string | null;

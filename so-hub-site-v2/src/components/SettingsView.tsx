@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Copy, Key, Loader2, Settings } from 'lucide-react';
-import type { HubApiClient } from '../lib/api';
+import { resolveOriginFromApiBase, type HubApiClient } from '../lib/api';
 import type { McpConfigResponse, McpScope, User } from '../lib/types';
 
 const ALL_SCOPES: { id: McpScope; label: string }[] = [
@@ -28,6 +28,9 @@ export function SettingsView({
   const [revealedToken, setRevealedToken] = useState<string | null>(null);
   const [copiedText, setCopiedText] = useState('');
 
+  const expectedOrigin = resolveOriginFromApiBase(api.baseUrl);
+  const expectedMcpUrl = expectedOrigin ? `${expectedOrigin}/mcp` : '';
+
   const load = useCallback(async () => {
     if (currentUser.role !== 'admin') return;
     setLoading(true);
@@ -45,7 +48,7 @@ export function SettingsView({
   }, [load]);
 
   if (currentUser.role !== 'admin') {
-    return <p className="text-sm text-[#9eafac]">Administrator access is required.</p>;
+    return <p className="text-sm text-[#a6adc8]">Administrator access is required.</p>;
   }
 
   function copyValue(text: string) {
@@ -86,62 +89,70 @@ export function SettingsView({
     }
   }
 
+  const originMismatch = Boolean(config && expectedMcpUrl && config.endpointUrl !== expectedMcpUrl);
+
   return (
     <div className="space-y-6">
       <div className="space-y-2">
         <div className="flex items-center gap-2">
-          <Settings size={18} className="text-[#55d6a2]" />
-          <h2 className="text-base font-semibold text-[#f5f4ed]">AI & MCP Connector</h2>
+          <Settings size={18} className="text-[#cba6f7]" />
+          <h2 className="text-base font-semibold text-[#cdd6f4]">AI & MCP Connector</h2>
         </div>
-        <p className="text-xs leading-relaxed text-[#9eafac]">
+        <p className="text-xs leading-relaxed text-[#a6adc8]">
           Connect ChatGPT or Meta Muse using OAuth 2.1 over HTTPS, or pair a local CLI client with a revocable token. Show deletion is disabled in MCP.
         </p>
 
+        {originMismatch ? (
+          <div className="rounded border border-[#f9e2af]/50 bg-[#f9e2af]/10 p-3 text-xs text-[#f9e2af]">
+            API server reported <code className="font-mono">{config?.endpointUrl}</code> instead of <code className="font-mono">{expectedMcpUrl}</code>. Update <code className="font-mono">SO_MCP_PUBLIC_ORIGIN={expectedOrigin}</code> in your VPS <code className="font-mono">.env</code> and restart <code className="font-mono">so-api-v2</code>.
+          </div>
+        ) : null}
+
         {config ? (
-          <div className="rounded border border-white/10 bg-[#112320] p-3">
-            <p className="text-[11px] text-[#9eafac]">Remote MCP Endpoint (OAuth 2.1 + Streamable HTTP)</p>
+          <div className="rounded border border-[#313244] bg-[#181825] p-3">
+            <p className="text-[11px] text-[#a6adc8]">Remote MCP Endpoint (OAuth 2.1 + Streamable HTTP)</p>
             <div className="mt-1 flex items-center justify-between gap-2">
-              <code className="truncate font-mono text-xs text-[#55d6a2]">{config.endpointUrl}</code>
-              <button type="button" onClick={() => copyValue(config.endpointUrl)} className="inline-flex shrink-0 items-center gap-1 rounded border border-white/15 bg-[#0b1716] px-2.5 py-1 text-xs text-[#dce6e0]">
+              <code className="truncate font-mono text-xs text-[#cba6f7]">{config.endpointUrl}</code>
+              <button type="button" onClick={() => copyValue(config.endpointUrl)} className="inline-flex shrink-0 items-center gap-1 rounded border border-[#313244] bg-[#1e1e2e] px-2.5 py-1 text-xs text-[#cdd6f4]">
                 <Copy size={12} /> {copiedText === config.endpointUrl ? 'Copied' : 'Copy'}
               </button>
             </div>
           </div>
         ) : null}
 
-        <div className="rounded border border-white/10 bg-[#112320] p-3 text-xs text-[#9eafac] space-y-1">
-          <p className="font-semibold text-[#f5f4ed]">Setup Instructions</p>
+        <div className="space-y-1 rounded border border-[#313244] bg-[#181825] p-3 text-xs text-[#a6adc8]">
+          <p className="font-semibold text-[#cdd6f4]">Setup Instructions</p>
           <p>1. ChatGPT / Remote Muse: Add custom MCP connector using the HTTPS URL above and select OAuth, then sign in with your admin email and password.</p>
-          <p>2. Local Dev / Muse Code CLI: Run <code className="font-mono text-[#55d6a2]">pnpm mcp:setup</code> in the monorepo root.</p>
+          <p>2. Local Dev / Muse Code CLI: Run <code className="font-mono text-[#cba6f7]">pnpm mcp:setup</code> in the monorepo root.</p>
         </div>
       </div>
 
       {revealedToken ? (
-        <div className="rounded border border-[#55d6a2] bg-[#1a332e] p-3 space-y-2">
-          <div className="flex items-center gap-2 text-xs font-semibold text-[#f5f4ed]">
-            <Key size={15} className="text-[#55d6a2]" /> New Token (shown once)
+        <div className="space-y-2 rounded border border-[#cba6f7] bg-[#313244] p-3">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#cdd6f4]">
+            <Key size={15} className="text-[#cba6f7]" /> New Token (shown once)
           </div>
-          <code className="block break-all font-mono text-xs text-[#55d6a2]">{revealedToken}</code>
+          <code className="block break-all font-mono text-xs text-[#cba6f7]">{revealedToken}</code>
           <div className="flex gap-2">
-            <button type="button" onClick={() => copyValue(revealedToken)} className="rounded border border-white/15 bg-[#0b1716] px-2.5 py-1 text-xs text-[#dce6e0]">
+            <button type="button" onClick={() => copyValue(revealedToken)} className="rounded border border-[#313244] bg-[#181825] px-2.5 py-1 text-xs text-[#cdd6f4]">
               {copiedText === revealedToken ? 'Copied' : 'Copy'}
             </button>
-            <button type="button" onClick={() => setRevealedToken(null)} className="rounded border border-white/15 bg-[#0b1716] px-2.5 py-1 text-xs text-[#9eafac]">
+            <button type="button" onClick={() => setRevealedToken(null)} className="rounded border border-[#313244] bg-[#181825] px-2.5 py-1 text-xs text-[#a6adc8]">
               Dismiss
             </button>
           </div>
         </div>
       ) : null}
 
-      <form onSubmit={(e) => { void handleCreateToken(e); }} className="space-y-3 rounded border border-white/10 bg-[#112320] p-4">
-        <h3 className="text-sm font-semibold text-[#f5f4ed]">Create Scoped Token</h3>
+      <form onSubmit={(e) => { void handleCreateToken(e); }} className="space-y-3 rounded border border-[#313244] bg-[#181825] p-4">
+        <h3 className="text-sm font-semibold text-[#cdd6f4]">Create Scoped Token</h3>
         <input
           type="text"
           required
           placeholder="Token label (e.g. Local Muse CLI)"
           value={tokenName}
           onChange={(e) => setTokenName(e.target.value)}
-          className="w-full rounded border border-white/15 bg-[#0b1716] px-3 py-2 text-sm text-[#f5f4ed]"
+          className="w-full rounded border border-[#313244] bg-[#1e1e2e] px-3 py-2 text-sm text-[#cdd6f4]"
         />
         <div className="flex flex-wrap gap-2">
           {ALL_SCOPES.map((s) => {
@@ -151,7 +162,7 @@ export function SettingsView({
                 key={s.id}
                 type="button"
                 onClick={() => toggleScope(s.id)}
-                className={`rounded border px-2.5 py-1 text-xs ${active ? 'border-[#55d6a2] bg-[#1a332e] font-semibold text-[#55d6a2]' : 'border-white/15 text-[#9eafac]'}`}
+                className={`rounded border px-2.5 py-1 text-xs ${active ? 'border-[#cba6f7] bg-[#313244] font-semibold text-[#cba6f7]' : 'border-[#313244] text-[#a6adc8]'}`}
               >
                 {s.label}
               </button>
@@ -169,34 +180,34 @@ export function SettingsView({
               key={opt.label}
               type="button"
               onClick={() => setExpiresInDays(opt.days)}
-              className={`rounded border px-2.5 py-1 text-xs ${expiresInDays === opt.days ? 'border-[#55d6a2] bg-[#1a332e] font-semibold text-[#55d6a2]' : 'border-white/15 text-[#9eafac]'}`}
+              className={`rounded border px-2.5 py-1 text-xs ${expiresInDays === opt.days ? 'border-[#cba6f7] bg-[#313244] font-semibold text-[#cba6f7]' : 'border-[#313244] text-[#a6adc8]'}`}
             >
               {opt.label}
             </button>
           ))}
         </div>
-        <button type="submit" disabled={creating} className="inline-flex items-center gap-2 rounded bg-[#55d6a2] px-4 py-2 text-xs font-bold text-[#092017] disabled:opacity-50">
+        <button type="submit" disabled={creating} className="inline-flex items-center gap-2 rounded bg-[#cba6f7] px-4 py-2 text-xs font-bold text-[#11111b] disabled:opacity-50">
           {creating ? <Loader2 size={14} className="animate-spin" /> : null} Generate Token
         </button>
       </form>
 
       <section className="space-y-2">
-        <h3 className="text-sm font-semibold text-[#f5f4ed]">Active Connectors & Tokens</h3>
-        {loading && !config ? <Loader2 className="animate-spin text-[#55d6a2]" /> : null}
+        <h3 className="text-sm font-semibold text-[#cdd6f4]">Active Connectors & Tokens</h3>
+        {loading && !config ? <Loader2 className="animate-spin text-[#cba6f7]" /> : null}
         {config?.tokens.map((item) => {
           const isExpired = !item.revokedAt && Boolean(item.expiresAt && Date.parse(item.expiresAt) <= Date.now());
           return (
-            <div key={item.id} className="flex items-center justify-between gap-3 border-b border-white/10 py-2.5 text-xs">
+            <div key={item.id} className="flex items-center justify-between gap-3 border-b border-[#313244] py-2.5 text-xs">
               <div>
-                <p className="font-semibold text-[#f5f4ed]">
+                <p className="font-semibold text-[#cdd6f4]">
                   {item.name} {item.revokedAt ? '(Revoked)' : isExpired ? '(Expired)' : ''}
                 </p>
-                <p className="text-[#9eafac]">
+                <p className="text-[#a6adc8]">
                   {item.source === 'oauth' ? 'OAuth 2.1' : 'Bearer'} · {item.tokenPrefix}… · {item.scopes.join(', ')}
                 </p>
               </div>
               {!item.revokedAt ? (
-                <button type="button" onClick={() => { void handleRevoke(item.id, item.name); }} className="rounded border border-rose-400/50 px-2.5 py-1 text-xs font-semibold text-rose-200">
+                <button type="button" onClick={() => { void handleRevoke(item.id, item.name); }} className="rounded border border-[#f38ba8]/50 px-2.5 py-1 text-xs font-semibold text-[#f38ba8]">
                   Revoke
                 </button>
               ) : null}
@@ -206,12 +217,12 @@ export function SettingsView({
       </section>
 
       <section className="space-y-2">
-        <h3 className="text-sm font-semibold text-[#f5f4ed]">Recent MCP Audit Log</h3>
+        <h3 className="text-sm font-semibold text-[#cdd6f4]">Recent MCP Audit Log</h3>
         {config?.auditLogs.slice(0, 15).map((entry) => (
-          <div key={entry.id} className="border-b border-white/10 py-2 text-xs">
-            <p className="font-semibold text-[#f5f4ed]">{entry.toolName} · {entry.status.toUpperCase()}</p>
-            <p className="text-[#9eafac]">{entry.summary}</p>
-            <p className="text-[11px] text-[#70827e]">{entry.timestamp.slice(0, 19).replace('T', ' ')} · {entry.authMethod}</p>
+          <div key={entry.id} className="border-b border-[#313244] py-2 text-xs">
+            <p className="font-semibold text-[#cdd6f4]">{entry.toolName} · {entry.status.toUpperCase()}</p>
+            <p className="text-[#a6adc8]">{entry.summary}</p>
+            <p className="text-[11px] text-[#a6adc8]/75">{entry.timestamp.slice(0, 19).replace('T', ' ')} · {entry.authMethod}</p>
           </div>
         ))}
       </section>

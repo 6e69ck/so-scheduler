@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, CalendarDays, Home, Loader2, Receipt, RefreshCw, Settings, User as UserIcon, Users } from 'lucide-react';
 import { ApiError, HubApiClient, TOKEN_KEY } from '../lib/api';
 import type { ActiveShow, Bootstrap, HubNotification, Show } from '../lib/types';
@@ -35,19 +35,22 @@ export default function HubApp({ apiBase = '' }: { apiBase?: string }) {
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [pfpByUserId, setPfpByUserId] = useState<Record<string, string | null>>({});
+  const requestedPfpIds = useRef<Set<string>>(new Set());
 
   const loadAuthenticated = useCallback(async (authToken: string) => {
     setOffline(false);
     setRestrictedUser(null);
     setAuthNotice('');
     try {
-      const boot = await api.bootstrap(authToken);
-      if (!isActiveStatus(boot.currentUser.status)) {
-        setRestrictedUser(boot.currentUser);
+      const { user } = await api.me(authToken);
+      if (!isActiveStatus(user.status)) {
+        setRestrictedUser(user);
         setData(null);
         return;
       }
+      const boot = await api.bootstrap(authToken);
       setData(boot);
+      requestedPfpIds.current.add(boot.currentUser.id);
       setPfpByUserId((prev) => ({ ...prev, [boot.currentUser.id]: boot.currentUser.pfp ?? null }));
 
       const [activeRes, showsRes] = await Promise.all([
@@ -58,13 +61,10 @@ export default function HubApp({ apiBase = '' }: { apiBase?: string }) {
       setShows(showsRes.shows);
     } catch (err) {
       if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-        if (err.status === 403) {
-          setAuthNotice(err.message);
-        } else {
-          localStorage.removeItem(TOKEN_KEY);
-          setToken(null);
-          setData(null);
-        }
+        localStorage.removeItem(TOKEN_KEY);
+        setToken(null);
+        setData(null);
+        setAuthNotice(err.status === 401 ? 'Your session expired. Please sign in again.' : err.message);
         return;
       }
       setOffline(true);
@@ -89,15 +89,17 @@ export default function HubApp({ apiBase = '' }: { apiBase?: string }) {
     for (const ev of data.events) {
       for (const uid of ev.goingUserIds.slice(0, 3)) neededIds.add(uid);
     }
-    const missing = [...neededIds].filter((id) => !(id in pfpByUserId) && data.users.some((u) => u.id === id));
+    const missing = [...neededIds].filter(
+      (id) => !requestedPfpIds.current.has(id) && data.users.some((u) => u.id === id),
+    );
     if (!missing.length) return;
     for (const id of missing.slice(0, 12)) {
-      setPfpByUserId((prev) => ({ ...prev, [id]: null }));
+      requestedPfpIds.current.add(id);
       api.memberProfile(token, id)
         .then((res) => setPfpByUserId((prev) => ({ ...prev, [id]: res.user.pfp })))
         .catch(() => {});
     }
-  }, [token, data, api, pfpByUserId]);
+  }, [token, data, api]);
 
   async function refresh() {
     if (!token) return;
@@ -122,6 +124,8 @@ export default function HubApp({ apiBase = '' }: { apiBase?: string }) {
 
   function logout() {
     localStorage.removeItem(TOKEN_KEY);
+    requestedPfpIds.current.clear();
+    setPfpByUserId({});
     setToken(null);
     setData(null);
     setRestrictedUser(null);
@@ -175,8 +179,8 @@ export default function HubApp({ apiBase = '' }: { apiBase?: string }) {
 
   if (booting) {
     return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-sm text-[#9eafac]">
-        <Loader2 className="animate-spin text-[#55d6a2]" />
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-sm text-[#a6adc8]">
+        <Loader2 className="animate-spin text-[#cba6f7]" />
         Checking your session…
       </div>
     );
@@ -185,11 +189,11 @@ export default function HubApp({ apiBase = '' }: { apiBase?: string }) {
   if (offline && token && !data) {
     return (
       <div className="mx-auto max-w-md px-4 py-16 text-center">
-        <h2 className="text-lg font-semibold text-[#f5f4ed]">Can&apos;t reach server</h2>
-        <p className="mt-2 text-sm text-[#9eafac]">Your sign-in is saved. Try again when the server is reachable.</p>
+        <h2 className="text-lg font-semibold text-[#cdd6f4]">Can&apos;t reach server</h2>
+        <p className="mt-2 text-sm text-[#a6adc8]">Your sign-in is saved. Try again when the server is reachable.</p>
         <div className="mt-5 flex justify-center gap-3">
-          <button type="button" onClick={() => { void refresh(); }} className="rounded bg-[#55d6a2] px-5 py-2 text-xs font-bold text-[#092017]">Try again</button>
-          <button type="button" onClick={logout} className="rounded border border-white/15 px-4 py-2 text-xs text-[#dce6e0]">Sign out</button>
+          <button type="button" onClick={() => { void refresh(); }} className="rounded bg-[#cba6f7] px-5 py-2 text-xs font-bold text-[#11111b]">Try again</button>
+          <button type="button" onClick={logout} className="rounded border border-[#313244] bg-[#313244] px-4 py-2 text-xs text-[#cdd6f4]">Sign out</button>
         </div>
       </div>
     );
@@ -199,15 +203,15 @@ export default function HubApp({ apiBase = '' }: { apiBase?: string }) {
     const suspended = ['suspended', 'rejected'].includes(restrictedUser.status);
     return (
       <div className="mx-auto max-w-md px-4 py-16 text-center">
-        <h2 className="text-lg font-semibold text-[#f5f4ed]">
+        <h2 className="text-lg font-semibold text-[#cdd6f4]">
           {suspended
             ? 'Your account has been suspended, please contact an admin if you believe this is incorrect.'
             : 'Please wait for admin approval'}
         </h2>
-        <p className="mt-2 text-sm text-[#9eafac]">You can check again later or sign out.</p>
+        <p className="mt-2 text-sm text-[#a6adc8]">You can check again later or sign out.</p>
         <div className="mt-5 flex justify-center gap-3">
-          <button type="button" onClick={() => { void refresh(); }} className="rounded bg-[#55d6a2] px-5 py-2 text-xs font-bold text-[#092017]">Check again</button>
-          <button type="button" onClick={logout} className="rounded border border-white/15 px-4 py-2 text-xs text-[#dce6e0]">Sign out</button>
+          <button type="button" onClick={() => { void refresh(); }} className="rounded bg-[#cba6f7] px-5 py-2 text-xs font-bold text-[#11111b]">Check again</button>
+          <button type="button" onClick={logout} className="rounded border border-[#313244] bg-[#313244] px-4 py-2 text-xs text-[#cdd6f4]">Sign out</button>
         </div>
       </div>
     );
@@ -232,19 +236,19 @@ export default function HubApp({ apiBase = '' }: { apiBase?: string }) {
 
   return (
     <div className="mx-auto max-w-6xl px-0 pb-24 sm:px-6 sm:pb-10">
-      <div className="flex items-center justify-between border-b border-white/10 bg-[#112320] px-4 py-3 sm:mb-6 sm:rounded-md sm:border">
+      <div className="flex items-center justify-between border-b border-[#313244] bg-[#181825] px-4 py-3 sm:mb-6 sm:rounded-md sm:border">
         <div className="flex items-center gap-2.5">
           <button type="button" onClick={() => setTab('profile')} className="flex items-center gap-2.5 text-left">
             {data.currentUser.pfp ? (
               <img src={data.currentUser.pfp} alt={data.currentUser.displayName} className="h-8 w-8 rounded-full object-cover" />
             ) : (
-              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#1a332e] text-xs font-bold text-[#55d6a2]">
+              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#313244] text-xs font-bold text-[#cba6f7]">
                 {data.currentUser.displayName.slice(0, 1).toUpperCase()}
               </div>
             )}
             <div>
-              <p className="text-sm font-semibold text-[#f5f4ed]">{data.currentUser.displayName}</p>
-              <p className="text-[11px] text-[#9eafac]">{isAdmin ? 'Administrator' : 'Team Member'}</p>
+              <p className="text-sm font-semibold text-[#cdd6f4]">{data.currentUser.displayName}</p>
+              <p className="text-[11px] text-[#a6adc8]">{isAdmin ? 'Administrator' : 'Team Member'}</p>
             </div>
           </button>
         </div>
@@ -254,14 +258,14 @@ export default function HubApp({ apiBase = '' }: { apiBase?: string }) {
           onClick={() => { void refresh(); }}
           disabled={refreshing}
           aria-label="Refresh"
-          className="inline-flex items-center gap-1.5 rounded border border-white/15 bg-[#0b1716] px-3 py-1.5 text-xs text-[#dce6e0] hover:border-[#55d6a2]/40"
+          className="inline-flex items-center gap-1.5 rounded border border-[#313244] bg-[#1e1e2e] px-3 py-1.5 text-xs text-[#cdd6f4] hover:border-[#cba6f7]/50"
         >
-          <RefreshCw size={13} className={refreshing ? 'animate-spin text-[#55d6a2]' : ''} /> Refresh
+          <RefreshCw size={13} className={refreshing ? 'animate-spin text-[#cba6f7]' : ''} /> Refresh
         </button>
       </div>
 
       {bannerError ? (
-        <div role="alert" className="mx-4 my-3 flex items-center justify-between rounded border border-rose-400/40 bg-rose-950/50 px-3 py-2 text-xs text-rose-200 sm:mx-0">
+        <div role="alert" className="mx-4 my-3 flex items-center justify-between rounded border border-[#f38ba8]/40 bg-[#f38ba8]/10 px-3 py-2 text-xs text-[#f38ba8] sm:mx-0">
           <span>{bannerError}</span>
           <button type="button" onClick={() => setBannerError('')} className="font-semibold">Dismiss</button>
         </div>
@@ -279,14 +283,14 @@ export default function HubApp({ apiBase = '' }: { apiBase?: string }) {
                   type="button"
                   onClick={() => setTab(item.id)}
                   className={`flex w-full items-center justify-between rounded-md px-3.5 py-2.5 text-sm font-medium transition ${
-                    active ? 'bg-[#1a332e] text-[#55d6a2]' : 'text-[#9eafac] hover:bg-white/5 hover:text-[#f5f4ed]'
+                    active ? 'bg-[#313244] text-[#cba6f7]' : 'text-[#a6adc8] hover:bg-[#181825] hover:text-[#cdd6f4]'
                   }`}
                 >
                   <span className="flex items-center gap-2.5">
                     <Icon size={17} /> {item.label}
                   </span>
                   {item.badge ? (
-                    <span className="rounded-full bg-[#55d6a2] px-1.5 py-0.5 text-[10px] font-bold text-[#092017]">{item.badge}</span>
+                    <span className="rounded-full bg-[#cba6f7] px-1.5 py-0.5 text-[10px] font-bold text-[#11111b]">{item.badge}</span>
                   ) : null}
                 </button>
               );
@@ -372,8 +376,7 @@ export default function HubApp({ apiBase = '' }: { apiBase?: string }) {
         </main>
       </div>
 
-      {/* Mobile bottom tab bar */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-white/10 bg-[#112320] py-2 lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-[#313244] bg-[#181825] py-2 lg:hidden">
         {navItems.filter((item) => item.id !== 'settings').map((item) => {
           const Icon = item.icon;
           const active = tab === item.id;
@@ -382,12 +385,12 @@ export default function HubApp({ apiBase = '' }: { apiBase?: string }) {
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`relative flex flex-col items-center gap-0.5 px-2 py-1 text-[10px] font-semibold ${active ? 'text-[#55d6a2]' : 'text-[#9eafac]'}`}
+              className={`relative flex flex-col items-center gap-0.5 px-2 py-1 text-[10px] font-semibold ${active ? 'text-[#cba6f7]' : 'text-[#a6adc8]'}`}
             >
               <Icon size={18} />
               <span>{item.label}</span>
               {item.badge ? (
-                <span className="absolute right-1 top-0 rounded-full bg-[#55d6a2] px-1 text-[9px] font-bold text-[#092017]">{item.badge}</span>
+                <span className="absolute right-1 top-0 rounded-full bg-[#cba6f7] px-1 text-[9px] font-bold text-[#11111b]">{item.badge}</span>
               ) : null}
             </button>
           );

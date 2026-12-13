@@ -20,9 +20,9 @@ function Avatar({
   onClick?: () => void;
 }) {
   const inner = pfp ? (
-    <img src={pfp} alt={name} className={`${size} rounded-full object-cover border border-[#0b1716]`} />
+    <img src={pfp} alt={name} className={`${size} rounded-full border border-[#1e1e2e] object-cover`} />
   ) : (
-    <div className={`${size} flex items-center justify-center rounded-full border border-[#0b1716] bg-[#1a332e] font-semibold text-[#55d6a2]`}>
+    <div className={`${size} flex items-center justify-center rounded-full border border-[#1e1e2e] bg-[#313244] font-semibold text-[#cba6f7]`}>
       {(name || '?').slice(0, 1).toUpperCase()}
     </div>
   );
@@ -61,16 +61,16 @@ function AttachmentView({
   }, [att.url, token, api]);
 
   if (failed) {
-    return <div className="rounded border border-white/10 bg-[#0b1716] px-3 py-2 text-xs text-rose-300">Attachment unavailable</div>;
+    return <div className="rounded border border-[#313244] bg-[#1e1e2e] px-3 py-2 text-xs text-[#f38ba8]">Attachment unavailable</div>;
   }
   if (!resolvedUrl) {
-    return <div className="rounded border border-white/10 bg-[#0b1716] px-3 py-2 text-xs text-[#9eafac]">Loading media…</div>;
+    return <div className="rounded border border-[#313244] bg-[#1e1e2e] px-3 py-2 text-xs text-[#a6adc8]">Loading media…</div>;
   }
 
   const ytId = extractYouTubeId(resolvedUrl);
   if (ytId) {
     return (
-      <div className="overflow-hidden rounded border border-white/10 bg-black">
+      <div className="overflow-hidden rounded border border-[#313244] bg-black">
         <iframe
           src={`https://www.youtube.com/embed/${ytId}`}
           title={att.title || 'YouTube video'}
@@ -83,7 +83,7 @@ function AttachmentView({
 
   if (att.type === 'image') {
     return (
-      <button type="button" onClick={() => onLightbox(resolvedUrl, att.title)} className="block w-full overflow-hidden rounded border border-white/10 bg-[#0b1716]">
+      <button type="button" onClick={() => onLightbox(resolvedUrl, att.title)} className="block w-full overflow-hidden rounded border border-[#313244] bg-[#1e1e2e]">
         <img src={resolvedUrl} alt={att.title || 'Post image'} className="max-h-80 w-full object-cover" />
       </button>
     );
@@ -91,7 +91,7 @@ function AttachmentView({
 
   if (att.type === 'video') {
     return (
-      <video src={resolvedUrl} controls className="max-h-80 w-full rounded border border-white/10 bg-black" />
+      <video src={resolvedUrl} controls className="max-h-80 w-full rounded border border-[#313244] bg-black" />
     );
   }
 
@@ -100,7 +100,7 @@ function AttachmentView({
       href={resolvedUrl}
       target="_blank"
       rel="noreferrer"
-      className="flex items-center justify-between gap-2 rounded border border-white/10 bg-[#0b1716] px-3 py-2 text-xs text-[#55d6a2] hover:border-[#55d6a2]/40"
+      className="flex items-center justify-between gap-2 rounded border border-[#313244] bg-[#1e1e2e] px-3 py-2 text-xs text-[#cba6f7] hover:border-[#cba6f7]/50"
     >
       <span className="truncate">{att.title || resolvedUrl}</span>
       <ExternalLink size={14} className="shrink-0" />
@@ -156,19 +156,19 @@ export function HomeView({
   return (
     <div className="space-y-5">
       {activeShow ? (
-        <div className="rounded-md border border-[#55d6a2]/35 bg-gradient-to-br from-[#19352d] to-[#10221d] p-4 shadow-lg">
+        <div className="rounded-md border border-[#cba6f7]/40 bg-[#181825] p-4 shadow-lg">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#55d6a2]">
-              <span className="h-2 w-2 rounded-full bg-[#55d6a2]" /> Active Show
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#cba6f7]">
+              <span className="h-2 w-2 rounded-full bg-[#cba6f7]" /> Active Show
             </span>
             <span className={`rounded border px-2 py-0.5 text-[11px] font-semibold ${staffingBadgeClass(activeShow.staff.length, activeShow.neededPeople)}`}>
               ({activeShow.staff.length}/{activeShow.neededPeople || 0}) Staff
             </span>
           </div>
-          <h2 className="text-lg font-bold text-[#f5f4ed]">{activeShow.title}</h2>
-          <div className="mt-2 grid gap-1.5 text-xs text-[#d5dfd6] sm:grid-cols-2">
+          <h2 className="text-lg font-bold text-[#cdd6f4]">{activeShow.title}</h2>
+          <div className="mt-2 grid gap-1.5 text-xs text-[#cdd6f4] sm:grid-cols-2">
             {activeShow.arrivalAt ? (
-              <div className="flex items-center gap-1.5 text-[#7de5b8]">
+              <div className="flex items-center gap-1.5 text-[#cba6f7]">
                 <Clock3 size={14} /> Arrival {torontoTime(activeShow.arrivalAt)} ({activeShow.arrivalLeadMinutes ?? 30}m early)
               </div>
             ) : null}
@@ -180,7 +180,7 @@ export function HomeView({
                 href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(activeShow.location)}`}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center gap-1.5 text-[#55d6a2] hover:underline"
+                className="flex items-center gap-1.5 text-[#cba6f7] hover:underline"
               >
                 <MapPin size={14} /> {activeShow.location}
               </a>
@@ -189,12 +189,12 @@ export function HomeView({
               <div className="flex flex-wrap items-center gap-2.5">
                 {activeShow.clientName ? <span>Client: {activeShow.clientName}</span> : null}
                 {activeShow.clientPhone ? (
-                  <a href={`tel:${activeShow.clientPhone.replace(/\D/g, '')}`} className="inline-flex items-center gap-1 text-[#55d6a2] hover:underline">
+                  <a href={`tel:${activeShow.clientPhone.replace(/\D/g, '')}`} className="inline-flex items-center gap-1 text-[#cba6f7] hover:underline">
                     <Phone size={12} /> {formatPhone(activeShow.clientPhone)}
                   </a>
                 ) : null}
                 {activeShow.clientEmail ? (
-                  <a href={`mailto:${activeShow.clientEmail}`} className="inline-flex items-center gap-1 text-[#55d6a2] hover:underline">
+                  <a href={`mailto:${activeShow.clientEmail}`} className="inline-flex items-center gap-1 text-[#cba6f7] hover:underline">
                     <Mail size={12} /> {activeShow.clientEmail}
                   </a>
                 ) : null}
@@ -202,21 +202,21 @@ export function HomeView({
             ) : null}
           </div>
           {activeShow.gear.length > 0 ? (
-            <p className="mt-2 text-xs text-[#9eafac]">Gear: {activeShow.gear.join(', ')}</p>
+            <p className="mt-2 text-xs text-[#a6adc8]">Gear: {activeShow.gear.join(', ')}</p>
           ) : null}
           {activeShow.notes ? (
-            <p className="mt-1.5 text-xs text-[#d5dfd6]">{activeShow.notes}</p>
+            <p className="mt-1.5 text-xs text-[#cdd6f4]">{activeShow.notes}</p>
           ) : null}
         </div>
       ) : null}
 
       <div className="flex items-center justify-between">
-        <h2 className="text-base font-semibold text-[#f5f4ed]">Team Feed</h2>
+        <h2 className="text-base font-semibold text-[#cdd6f4]">Team Feed</h2>
         {isAdmin ? (
           <button
             type="button"
             onClick={() => setComposerOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#55d6a2] px-3.5 py-1.5 text-xs font-bold text-[#092017] hover:bg-[#6fe0b2]"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#cba6f7] px-3.5 py-1.5 text-xs font-bold text-[#11111b] hover:opacity-90"
           >
             <Plus size={14} /> New Post
           </button>
@@ -224,7 +224,7 @@ export function HomeView({
       </div>
 
       {sortedPosts.length === 0 ? (
-        <div className="rounded border border-white/10 bg-[#112320] p-6 text-center text-sm text-[#9eafac]">
+        <div className="rounded border border-[#313244] bg-[#181825] p-6 text-center text-sm text-[#a6adc8]">
           No posts yet.
         </div>
       ) : (
@@ -241,7 +241,7 @@ export function HomeView({
             const displayBody = !expanded && needsExpand ? `${post.body.slice(0, 260)}…` : post.body;
 
             return (
-              <article key={post.id} className="border-y border-white/10 bg-[#112320] p-4 sm:rounded-md sm:border">
+              <article key={post.id} className="border-y border-[#313244] bg-[#181825] p-4 sm:rounded-md sm:border">
                 <div className="mb-2 flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5">
                     <Avatar
@@ -251,23 +251,23 @@ export function HomeView({
                       onClick={author ? () => onOpenMember(author.id) : undefined}
                     />
                     <div>
-                      <p className="text-xs font-semibold text-[#f5f4ed]">{authorName}</p>
-                      <p className="text-[11px] text-[#9eafac]">
+                      <p className="text-xs font-semibold text-[#cdd6f4]">{authorName}</p>
+                      <p className="text-[11px] text-[#a6adc8]">
                         {relativeTime(post.createdAt)}
                         {post.editedAt ? ` · edited ${relativeTime(post.editedAt)}` : ''}
                       </p>
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className={`rounded px-2 py-0.5 text-[10px] font-bold uppercase ${post.type === 'event' ? 'bg-[#55d6a2]/15 text-[#55d6a2]' : 'bg-white/10 text-[#d5dfd6]'}`}>
+                    <span className={`rounded px-2 py-0.5 text-[10px] font-bold uppercase ${post.type === 'event' ? 'bg-[#cba6f7]/15 text-[#cba6f7]' : 'bg-[#313244] text-[#cdd6f4]'}`}>
                       {post.type}
                     </span>
                     {isAdmin ? (
                       <>
-                        <button type="button" onClick={() => setEditingPost(post)} aria-label="Edit post" className="rounded p-1 text-[#9eafac] hover:bg-white/5 hover:text-[#f5f4ed]">
+                        <button type="button" onClick={() => setEditingPost(post)} aria-label="Edit post" className="rounded p-1 text-[#a6adc8] hover:bg-[#313244] hover:text-[#cdd6f4]">
                           <Edit2 size={14} />
                         </button>
-                        <button type="button" onClick={() => confirmDelete(post)} aria-label="Delete post" className="rounded p-1 text-[#9eafac] hover:bg-white/5 hover:text-rose-300">
+                        <button type="button" onClick={() => confirmDelete(post)} aria-label="Delete post" className="rounded p-1 text-[#a6adc8] hover:bg-[#313244] hover:text-[#f38ba8]">
                           <Trash2 size={14} />
                         </button>
                       </>
@@ -275,17 +275,17 @@ export function HomeView({
                   </div>
                 </div>
 
-                <h3 className="text-base font-semibold text-[#f5f4ed]">{post.title}</h3>
-                {post.description ? <p className="mt-1 text-xs text-[#9eafac]">{post.description}</p> : null}
+                <h3 className="text-base font-semibold text-[#cdd6f4]">{post.title}</h3>
+                {post.description ? <p className="mt-1 text-xs text-[#a6adc8]">{post.description}</p> : null}
 
-                <div className="rich-text mt-2 text-sm leading-relaxed text-[#dce6e0]">
+                <div className="rich-text mt-2 text-sm leading-relaxed text-[#cdd6f4]">
                   <ReactMarkdown>{displayBody}</ReactMarkdown>
                 </div>
                 {needsExpand ? (
                   <button
                     type="button"
                     onClick={() => setExpandedPosts((prev) => ({ ...prev, [post.id]: !expanded }))}
-                    className="mt-1 text-xs font-semibold text-[#55d6a2]"
+                    className="mt-1 text-xs font-semibold text-[#cba6f7]"
                   >
                     {expanded ? 'Show less' : 'Read more'}
                   </button>
@@ -306,13 +306,13 @@ export function HomeView({
                 ) : null}
 
                 {linkedEvent ? (
-                  <div className="mt-3 border-t border-white/10 pt-3">
-                    <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#9eafac]">
+                  <div className="mt-3 border-t border-[#313244] pt-3">
+                    <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#a6adc8]">
                       <span>
                         {torontoDate(linkedEvent.startsAt)} · {torontoTime(linkedEvent.startsAt)}
                         {linkedEvent.location ? ` · ${linkedEvent.location}` : ''}
                       </span>
-                      <button type="button" onClick={() => onOpenEvent(linkedEvent.id)} className="font-semibold text-[#55d6a2] hover:underline">
+                      <button type="button" onClick={() => onOpenEvent(linkedEvent.id)} className="font-semibold text-[#cba6f7] hover:underline">
                         Show details →
                       </button>
                     </div>
@@ -334,7 +334,7 @@ export function HomeView({
                             );
                           })}
                         </div>
-                        <span className="inline-flex items-center gap-1 text-xs text-[#9eafac]">
+                        <span className="inline-flex items-center gap-1 text-xs text-[#a6adc8]">
                           <Users size={13} /> {goingIds.length} going
                           {linkedEvent.capacity ? ` (${goingIds.length}/${linkedEvent.capacity})` : ''}
                         </span>
@@ -344,7 +344,7 @@ export function HomeView({
                           type="button"
                           onClick={() => { void onRsvp(linkedEvent.id, 'going'); }}
                           className={`inline-flex items-center gap-1 rounded px-3 py-1.5 text-xs font-semibold transition ${
-                            isGoing ? 'bg-[#55d6a2] text-[#092017]' : 'border border-white/15 bg-[#0b1716] text-[#dce6e0] hover:border-[#55d6a2]/40'
+                            isGoing ? 'bg-[#cba6f7] text-[#11111b]' : 'border border-[#313244] bg-[#1e1e2e] text-[#cdd6f4] hover:border-[#cba6f7]/50'
                           }`}
                         >
                           <Check size={13} /> Going
@@ -353,7 +353,7 @@ export function HomeView({
                           type="button"
                           onClick={() => { void onRsvp(linkedEvent.id, 'no'); }}
                           className={`inline-flex items-center gap-1 rounded px-3 py-1.5 text-xs font-semibold transition ${
-                            isNo ? 'bg-rose-500/25 text-rose-200 border border-rose-400/50' : 'border border-white/15 bg-[#0b1716] text-[#dce6e0] hover:border-rose-400/40'
+                            isNo ? 'border border-[#f38ba8]/60 bg-[#f38ba8]/20 text-[#f38ba8]' : 'border border-[#313244] bg-[#1e1e2e] text-[#cdd6f4] hover:border-[#f38ba8]/40'
                           }`}
                         >
                           <X size={13} /> No
@@ -397,7 +397,7 @@ export function HomeView({
       {lightbox ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4" onClick={() => setLightbox(null)}>
           <div className="relative max-h-[90vh] max-w-4xl" onClick={(e) => e.stopPropagation()}>
-            <button type="button" onClick={() => setLightbox(null)} aria-label="Close image" className="absolute -top-9 right-0 text-white">
+            <button type="button" onClick={() => setLightbox(null)} aria-label="Close image" className="absolute -top-9 right-0 text-[#cdd6f4]">
               <X size={22} />
             </button>
             <img src={lightbox.url} alt={lightbox.title || 'Preview'} className="max-h-[85vh] rounded object-contain" />
