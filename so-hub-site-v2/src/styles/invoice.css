@@ -1,0 +1,106 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-roboto), ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+
+  /* Catppuccin Mocha */
+  --color-base: #1e1e2e;
+  --color-mantle: #181825;
+  --color-crust: #11111b;
+  --color-text: #cdd6f4;
+  --color-subtext1: #bac2de;
+  --color-subtext0: #a6adc8;
+  --color-overlay2: #9399b2;
+  --color-overlay1: #7f849c;
+  --color-overlay0: #6c7086;
+  --color-surface2: #585b70;
+  --color-surface1: #45475a;
+  --color-surface0: #313244;
+
+  --color-green: #a6e3a1;
+  --color-red: #f38ba8;
+
+  /* Accent Mauve/Pink */
+  --color-accent: #cba6f7;
+  --color-accent-hover: #b4befe;
+  --color-accent-active: #f5c2e7;
+}
+
+:root {
+  --font-roboto: "Roboto", sans-serif;
+  --background: #1e1e2e;
+  --foreground: #cdd6f4;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+.terms-markdown-container {
+  font-family: var(--font-roboto), ui-sans-serif, system-ui, sans-serif;
+  font-size: 8.5pt;
+  line-height: 1.4;
+  color: #374151;
+}
+.terms-markdown-container h1,
+.terms-markdown-container h2,
+.terms-markdown-container h3,
+.terms-markdown-container h4 {
+  font-family: var(--font-roboto), ui-sans-serif, system-ui, sans-serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-top: 1em;
+  margin-bottom: 0.1em;
+  color: #111827;
+}
+.terms-markdown-container h1 { font-size: 1.25em; }
+.terms-markdown-container h2 { font-size: 1.1em; }
+.terms-markdown-container h3 { font-size: 1em; }
+.terms-markdown-container p { margin-bottom: 0.75em; text-align: justify; }
+.terms-markdown-container ul { list-style-type: disc; padding-left: 1.5em; margin-bottom: 1em; }
+.terms-markdown-container li { margin-bottom: 0.4em; }
+
+@media screen {
+  .custom-scrollbar::-webkit-scrollbar {
+    height: 6px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: rgba(0, 0, 0, 0.05);
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(0, 0, 0, 0.2);
+    border-radius: 10px;
+  }
+}
+
+@media print {
+  @page {
+    margin: 0;
+    size: letter;
+  }
+  body {
+    background: white !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .printable-area {
+    width: 8.5in !important;
+    height: 11in !important;
+    min-width: 8.5in !important;
+    min-height: 11in !important;
+    margin: 0 !important;
+    padding: 0.5in !important;
+    box-shadow: none !important;
+    transform: none !important;
+    position: relative !important;
+    left: 0 !important;
+    top: 0 !important;
+  }
+}

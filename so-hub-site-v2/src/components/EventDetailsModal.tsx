@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Bell, Check, Edit2, ExternalLink, Loader2, Mail, MapPin, Phone, Plus, Trash2, X } from 'lucide-react';
-import { resolveOriginFromApiBase, type HubApiClient } from '../lib/api';
+import type { HubApiClient } from '../lib/api';
 import { formatPhone, staffingBadgeClass, torontoDate, torontoTime } from '../lib/format';
 import type { Event, EventDetails, RosterMember, Show, User } from '../lib/types';
 import { ShowEditorModal } from './ShowEditorModal';
@@ -41,7 +41,6 @@ export function EventDetailsModal({
   const [busyAction, setBusyAction] = useState(false);
 
   const isAdmin = currentUser.role === 'admin';
-  const apiOrigin = resolveOriginFromApiBase(api.baseUrl);
 
   const load = useCallback(async () => {
     if (!eventId) return;
@@ -434,7 +433,7 @@ export function EventDetailsModal({
                         <div className="flex items-center gap-3">
                           {inv.hash ? (
                             <a
-                              href={`${apiOrigin}/api/v2/invoices/public/${encodeURIComponent(inv.hash)}/view`}
+                              href={`/inv/${encodeURIComponent(inv.hash)}`}
                               target="_blank"
                               rel="noreferrer"
                               className="inline-flex items-center gap-1 text-[#cba6f7] hover:underline"

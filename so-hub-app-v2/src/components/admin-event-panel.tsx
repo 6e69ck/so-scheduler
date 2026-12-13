@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { ShowEditorModal } from './show-editor-modal';
 import { Alert, Linking, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { EventDetails, Show, Transaction } from '../lib/data';
-import { API_URL } from '../lib/data';
 import { useHub } from '../lib/hub-context';
 import { VectorIcon } from './vector-icon';
 import { colors } from './theme';
@@ -103,10 +102,8 @@ export function AdminEventPanel({ detail, onSaved, onDelete }: { detail: EventDe
     finally { setBusy(false); }
   }
   function invoiceUrl(hash: string) {
-    const adminOrigin = process.env.EXPO_PUBLIC_ADMIN_URL?.replace(/\/$/, '');
-    return adminOrigin
-      ? `${adminOrigin}/en/inv/${encodeURIComponent(hash)}`
-      : `${(API_URL || 'https://api-v2.thesoaringeagles.ca').replace(/\/$/, '')}/api/v2/invoices/public/${encodeURIComponent(hash)}/view`;
+    const hubOrigin = (process.env.EXPO_PUBLIC_HUB_URL || 'https://hub-v2.thesoaringeagles.ca').replace(/\/$/, '');
+    return `${hubOrigin}/inv/${encodeURIComponent(hash)}`;
   }
   function confirmDeleteInvoice(invoiceId: string, label: string) {
     Alert.alert('Delete invoice', `Delete ${label} permanently?`, [
