@@ -28,7 +28,7 @@ export function PeriodNavigator({ value, mode = 'month', onChange }: { value: Da
   return <View>
     <View style={styles.navigator}>
       <Pressable accessibilityRole="button" accessibilityLabel={`Previous ${mode}`} disabled={previous.getFullYear() < minYear} onPress={() => onChange(previous)} style={styles.arrow}><VectorIcon name="previous" color={colors.accent} /></Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Choose ${mode === 'year' ? 'year' : 'month and year'}: ${title}`} onPress={() => { setYearText(String(value.getFullYear())); setMonth(value.getMonth()); setError(''); setOpen(true); }} style={styles.period}><Text numberOfLines={1} style={styles.periodText}>{title}</Text><VectorIcon name="down" color={colors.accent} size={16} /></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Choose ${mode === 'year' ? 'year' : 'month and year'}: ${title}`} onPress={() => { setYearText(String(value.getFullYear())); setMonth(value.getMonth()); setError(''); setOpen(true); }} style={styles.period}><Text numberOfLines={1} style={styles.periodText}>{title}</Text></Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel={`Next ${mode}`} disabled={next.getFullYear() > maxYear} onPress={() => onChange(next)} style={styles.arrow}><VectorIcon name="next" color={colors.accent} /></Pressable>
     </View>
     <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>

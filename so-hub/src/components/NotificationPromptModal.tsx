@@ -26,12 +26,14 @@ interface NotificationPromptModalProps {
   userName: string;
   onClose: () => void;
   onSubscribed?: () => void;
+  onDontShowAgain?: () => void;
 }
 
 export default function NotificationPromptModal({
   userName,
   onClose,
   onSubscribed,
+  onDontShowAgain,
 }: NotificationPromptModalProps) {
   const t = useTranslations('Hub');
   const [loading, setLoading] = useState(false);
@@ -101,6 +103,7 @@ export default function NotificationPromptModal({
       const res = await subscribeUserToPush(userName);
       if (res.success) {
         localStorage.setItem('so_hub_push_enabled', 'true');
+        localStorage.removeItem('so_hub_notif_dont_show_again');
         if (onSubscribed) onSubscribed();
         onClose();
       } else {
@@ -114,6 +117,14 @@ export default function NotificationPromptModal({
   };
 
   const handleSkip = () => {
+    onClose();
+  };
+
+  const handleDontShowAgain = () => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('so_hub_notif_dont_show_again', 'true');
+    }
+    if (onDontShowAgain) onDontShowAgain();
     onClose();
   };
 
@@ -187,12 +198,20 @@ export default function NotificationPromptModal({
               >
                 {t('gotIt')}
               </button>
-              <button
-                onClick={handleSkip}
-                className="w-full py-2 px-4 rounded-xl text-xs font-semibold text-[#a6adc8] hover:text-[#cdd6f4] transition text-center"
-              >
-                {t('maybeLater')}
-              </button>
+              <div className="flex items-center justify-between px-1 pt-0.5">
+                <button
+                  onClick={handleSkip}
+                  className="py-1 px-2 rounded-lg text-xs font-semibold text-[#a6adc8] hover:text-[#cdd6f4] transition text-center"
+                >
+                  {t('maybeLater')}
+                </button>
+                <button
+                  onClick={handleDontShowAgain}
+                  className="py-1 px-2 rounded-lg text-xs font-semibold text-[#6c7086] hover:text-[#f38ba8] transition text-center"
+                >
+                  {t('dontShowAgain')}
+                </button>
+              </div>
             </div>
           </div>
         ) : deviceType === 'android' && !isPWA ? (
@@ -263,13 +282,22 @@ export default function NotificationPromptModal({
                 )}
               </button>
 
-              <button
-                onClick={handleSkip}
-                disabled={loading}
-                className="w-full py-2 px-4 rounded-xl text-xs font-semibold text-[#a6adc8] hover:text-[#cdd6f4] transition text-center"
-              >
-                {t('maybeLater')}
-              </button>
+              <div className="flex items-center justify-between px-1 pt-0.5">
+                <button
+                  onClick={handleSkip}
+                  disabled={loading}
+                  className="py-1 px-2 rounded-lg text-xs font-semibold text-[#a6adc8] hover:text-[#cdd6f4] transition text-center"
+                >
+                  {t('maybeLater')}
+                </button>
+                <button
+                  onClick={handleDontShowAgain}
+                  disabled={loading}
+                  className="py-1 px-2 rounded-lg text-xs font-semibold text-[#6c7086] hover:text-[#f38ba8] transition text-center"
+                >
+                  {t('dontShowAgain')}
+                </button>
+              </div>
             </div>
           </div>
         ) : (
@@ -314,13 +342,22 @@ export default function NotificationPromptModal({
                 )}
               </button>
 
-              <button
-                onClick={handleSkip}
-                disabled={loading}
-                className="w-full py-2.5 px-4 rounded-xl text-xs font-semibold text-[#a6adc8] hover:text-[#cdd6f4] transition text-center"
-              >
-                {t('maybeLater')}
-              </button>
+              <div className="flex items-center justify-between px-1 pt-0.5">
+                <button
+                  onClick={handleSkip}
+                  disabled={loading}
+                  className="py-1 px-2 rounded-lg text-xs font-semibold text-[#a6adc8] hover:text-[#cdd6f4] transition text-center"
+                >
+                  {t('maybeLater')}
+                </button>
+                <button
+                  onClick={handleDontShowAgain}
+                  disabled={loading}
+                  className="py-1 px-2 rounded-lg text-xs font-semibold text-[#6c7086] hover:text-[#f38ba8] transition text-center"
+                >
+                  {t('dontShowAgain')}
+                </button>
+              </div>
             </div>
           </div>
         )}

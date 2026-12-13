@@ -79,7 +79,8 @@ export interface Notification {
   body: string;
   createdAt: IsoTime;
   readAt: IsoTime | null;
-  postId: string;
+  postId?: string;
+  eventId?: string;
 }
 
 export interface DemoStore {

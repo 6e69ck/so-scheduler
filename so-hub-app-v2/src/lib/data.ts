@@ -43,7 +43,7 @@ export type Post = {
 export type PostAttachment = { type: 'link' | 'image' | 'video'; url: string; title?: string };
 export type Notification = {
   id: string; userId: string; type: string; priority: 'high' | 'normal';
-  title: string; body: string; createdAt: string; readAt?: string | null; postId?: string;
+  title: string; body: string; createdAt: string; readAt?: string | null; postId?: string; eventId?: string;
 };
 export type Bootstrap = { currentUser: User; users: RosterMember[]; posts: Post[]; events: Event[]; notifications: Notification[] };
 

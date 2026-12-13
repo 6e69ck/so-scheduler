@@ -167,6 +167,10 @@ export function createApp(store: DemoStore = createDemoStore(), options: { requi
         priority: notification.priority === 'high' ? 'high' : 'default', channelId: 'default',
         data: { url: `/post/${post.id}`, postId: post.id, notificationId: notification.id, priority: notification.priority } }] : [];
     });
+    await sendExpoPush(messages);
+  }
+
+  async function sendExpoPush(messages: any[]) {
     for (let offset = 0; offset < messages.length; offset += 100) {
       const batch = messages.slice(offset, offset + 100);
       try {
@@ -555,7 +559,7 @@ export function createApp(store: DemoStore = createDemoStore(), options: { requi
     if (response !== 'going' && response !== 'no') return res.status(400).json({ error: 'response must be going or no' });
 
     if (isMongoActive()) {
-      const event = await EventModel.findOne({ id: req.params.id, status: 'published' });
+      const event = await EventModel.findOne(user.role === 'admin' ? { id: req.params.id } : { id: req.params.id, status: 'published' });
       if (!event) return res.status(404).json({ error: 'Event not found' });
 
 
@@ -569,7 +573,7 @@ export function createApp(store: DemoStore = createDemoStore(), options: { requi
       return res.json({ event: publicEvent(event as Event, await hiddenEventUserIds(user, [event as Event])) });
     }
 
-    const event = store.events.find((item) => item.id === req.params.id && item.status === 'published');
+    const event = store.events.find((item) => item.id === req.params.id && (user.role === 'admin' || item.status === 'published'));
     if (!event) return res.status(404).json({ error: 'Event not found' });
 
     event.goingUserIds = event.goingUserIds.filter((id) => id !== user.id);
@@ -579,6 +583,106 @@ export function createApp(store: DemoStore = createDemoStore(), options: { requi
     await adminRoutes.syncRsvp(event);
     return res.json({ event: publicEvent(event, await hiddenEventUserIds(user, [event])) });
   });
+
+  const handleReNotifyEvent = async (req: Request, res: Response) => {
+    const admin = await requireAdmin(req, res);
+    if (!admin) return;
+
+    let event: Event | null = null;
+    if (isMongoActive()) {
+      event = (await EventModel.findOne({ id: req.params.id }).lean()) as Event | null;
+    } else {
+      event = store.events.find((item) => item.id === req.params.id) || null;
+    }
+    if (!event) return res.status(404).json({ error: 'Event not found' });
+
+    const starts = new Date(event.startsAt);
+    const hasValidStarts = !Number.isNaN(starts.getTime());
+    const dateStr = hasValidStarts
+      ? starts.toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'America/Toronto' })
+      : '';
+    const timeStr = hasValidStarts
+      ? starts.toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Toronto' })
+      : '';
+    const locationStr = event.location ? ` · ${event.location}` : '';
+    const whenStr = dateStr && timeStr ? ` (${dateStr} at ${timeStr}${locationStr})` : locationStr ? ` (${event.location})` : '';
+
+    const title = clean(req.body?.title) || `Show reminder: ${event.title}`;
+    const body = clean(req.body?.body) || `Show reminder: ${event.title}${whenStr}. Please check details and confirm your RSVP.`;
+
+    let post: Post | null = null;
+    if (isMongoActive()) {
+      post = (await PostModel.findOne({ eventId: event.id }).lean()) as Post | null;
+    } else {
+      post = store.posts.find((item) => item.eventId === event.id) || null;
+    }
+    const postId = post?.id || '';
+
+    let approved: User[] = [];
+    if (isMongoActive()) {
+      approved = (await UserModel.find({ status: { $in: ['active', 'approved'] } }).lean()) as unknown as User[];
+    } else {
+      approved = store.users.filter((user) => isActiveAccount(user.status));
+    }
+
+    const timestamp = new Date().toISOString();
+    const createdNotifications: Notification[] = approved.map((user) => ({
+      id: hexId(),
+      userId: user.id,
+      type: 'event',
+      priority: 'high',
+      title,
+      body,
+      createdAt: timestamp,
+      readAt: null,
+      postId,
+      eventId: event!.id,
+    }));
+
+    if (isMongoActive() && createdNotifications.length > 0) {
+      await NotificationModel.insertMany(createdNotifications);
+    } else if (!isMongoActive()) {
+      for (const notification of createdNotifications) {
+        store.notifications.unshift(notification);
+      }
+    }
+
+    const notificationByUser = new Map(createdNotifications.map((item) => [item.userId, item]));
+    const tokens = isMongoActive()
+      ? await PushTokenModel.find({ userId: { $in: approved.map((item) => item.id) } }).lean()
+      : [...demoPushTokens.entries()].filter(([, item]) => notificationByUser.has(item.userId)).map(([token, item]) => ({ token, userId: item.userId }));
+
+    const messages = tokens.flatMap((entry: any) => {
+      const notification = notificationByUser.get(entry.userId);
+      return notification ? [{
+        to: entry.token,
+        title: notification.title,
+        body: notification.body,
+        priority: 'high',
+        channelId: 'default',
+        data: {
+          url: `/event/${event!.id}`,
+          eventId: event!.id,
+          postId: postId || undefined,
+          notificationId: notification.id,
+          priority: notification.priority,
+        },
+      }] : [];
+    });
+
+    await sendExpoPush(messages);
+
+    return res.json({
+      success: true,
+      notifiedCount: tokens.length,
+      inAppCount: createdNotifications.length,
+      title,
+      body,
+    });
+  };
+
+  app.post('/api/v2/events/:id/re-notify', handleReNotifyEvent);
+  app.post('/api/v2/events/:id/notify', handleReNotifyEvent);
 
   app.post('/api/v2/users', async (req, res) => {
     if (!await requireAdmin(req, res)) return;

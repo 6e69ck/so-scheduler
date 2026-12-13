@@ -5,6 +5,7 @@ import { Screen } from '../../components/ui';
 import { colors } from '../../components/theme';
 import { useHub } from '../../lib/hub-context';
 import { VectorIcon } from '../../components/vector-icon';
+import { GenderPicker } from '../../components/gender-picker';
 import type { User } from '../../lib/data';
 
 const states: User['status'][] = ['active', 'inactive', 'suspended'];
@@ -76,7 +77,9 @@ export default function ManagementScreen() {
       <View style={styles.modal}><View style={styles.modalHeader}><Pressable onPress={() => setSelected(null)}><Text style={styles.action}>Cancel</Text></Pressable><Text style={styles.heading}>User settings</Text><Pressable onPress={() => void save()} disabled={saving}>{saving ? <ActivityIndicator color={colors.accent} /> : <Text style={styles.action}>Save</Text>}</Pressable></View>
         <ScrollView keyboardShouldPersistTaps="handled">
           <Text style={styles.meta}>User ID: {selected?.id}</Text>
-          {(['email', 'username', 'displayName', 'fullName', 'birthdate', 'gender', 'phone', 'description'] as const).map((field) => <View key={field} style={styles.field}><Text style={styles.label}>{field === 'displayName' ? 'Display name' : field === 'fullName' ? 'Full name' : field[0]!.toUpperCase() + field.slice(1)}</Text><TextInput value={String(form[field] ?? '')} onChangeText={(value) => setForm((prev) => ({ ...prev, [field]: value }))} autoCapitalize={field === 'email' || field === 'username' ? 'none' : 'sentences'} style={styles.input} /></View>)}
+          {(['email', 'username', 'displayName', 'fullName', 'birthdate'] as const).map((field) => <View key={field} style={styles.field}><Text style={styles.label}>{field === 'displayName' ? 'Display name' : field === 'fullName' ? 'Full name' : field[0]!.toUpperCase() + field.slice(1)}</Text><TextInput value={String(form[field] ?? '')} onChangeText={(value) => setForm((prev) => ({ ...prev, [field]: value }))} autoCapitalize={field === 'email' || field === 'username' ? 'none' : 'sentences'} style={styles.input} /></View>)}
+          <GenderPicker label="Gender" value={String(form.gender ?? '')} onChange={(value) => setForm((prev) => ({ ...prev, gender: value }))} />
+          {(['phone', 'description'] as const).map((field) => <View key={field} style={styles.field}><Text style={styles.label}>{field[0]!.toUpperCase() + field.slice(1)}</Text><TextInput value={String(form[field] ?? '')} onChangeText={(value) => setForm((prev) => ({ ...prev, [field]: value }))} autoCapitalize="sentences" style={styles.input} /></View>)}
           {selected?.id === hub.currentUser.id ? <Text style={styles.meta}>Your own account status and access role can’t be changed here.</Text> : <>
             <Text style={styles.label}>Account status</Text><View style={styles.choices}>{states.map((status) => <Pressable key={status} onPress={() => setForm((prev) => ({ ...prev, status }))} style={[styles.choice, form.status === status && styles.choiceSelected]}><Text style={[styles.choiceText, form.status === status && styles.choiceTextSelected]}>{status}</Text></Pressable>)}</View>
             <Text style={styles.label}>Access</Text>{selected?.role === 'admin'

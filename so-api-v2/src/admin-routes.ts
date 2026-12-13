@@ -1,4 +1,5 @@
 import { arrivalLead, arrivalTime, selectActiveShow, validArrivalLead } from './active-show.js';
+import { INVOICE_VIEW_CSP, renderPublicInvoiceHtml } from './invoice-view.js';
 import { randomBytes } from 'node:crypto';
 import type { Express, Request, Response } from 'express';
 import mongoose, { Types } from 'mongoose';
@@ -32,6 +33,7 @@ export type AdminDomainService = {
   listInvoices: (eventOrShowId?: string) => Promise<Raw[]>;
   findInvoice: (idOrHash: string) => Promise<Raw | null>;
   createInvoice: (input: Raw) => Promise<{ ok: true; invoice: Raw; publicUrl: string } | { ok: false; status: number; error: string }>;
+  deleteInvoice: (idOrHash: string) => Promise<boolean>;
   formatPublicInvoice: (raw: Raw) => ReturnType<typeof computePublicInvoice>;
 };
 
@@ -103,7 +105,7 @@ const validShow = (show: Raw) => !!clean(show.show) && !!iso(show.date)
 export function computePublicInvoice(raw: Raw) {
   const source = raw.snapshot || {};
   const snapshot: Raw = {};
-  for (const field of ['show', 'eventNumber', 'date', 'endDate', 'startTime', 'endTime', 'location', 'clientName', 'companyName', 'billingName', 'billingAddress', 'billingPhone', 'totalPrice', 'surcharges']) {
+  for (const field of ['show', 'eventNumber', 'date', 'endDate', 'startTime', 'endTime', 'location', 'clientName', 'companyName', 'clientEmail', 'billingName', 'billingAddress', 'billingPhone', 'totalPrice', 'surcharges']) {
     if (source[field] !== undefined) snapshot[field] = source[field];
   }
   const base = Number(source.totalPrice) || 0;
@@ -125,7 +127,7 @@ export function computePublicInvoice(raw: Raw) {
     : customTotal || customItems.reduce((sum: number, item: Raw) => sum + item.amount, 0);
   return {
     type: raw.type, shortHash: raw.shortHash || null, snapshot,
-    lineItems, totalDue,
+    lineItems, contractTotal, totalDue,
     customLineItems: customItems,
     customTotal,
     createdAt: raw.createdAt || null,
@@ -656,9 +658,6 @@ export function registerAdminRoutes(app: Express, context: {
   const financialCollection = (name: 'transactions' | 'invoices') => db().collection(name);
   const localCollection = (name: 'transactions' | 'invoices') => name === 'transactions' ? localTransactions : localInvoices;
   const publicInvoice = computePublicInvoice;
-  const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  }[character] || character));
   const findPublicInvoice = async (hash: string): Promise<Raw | null> => {
     if (!/^[a-f0-9]{32}$/.test(hash)) return null;
     return isMongoActive()
@@ -673,11 +672,9 @@ export function registerAdminRoutes(app: Express, context: {
     const raw = await findPublicInvoice(req.params.hash);
     if (!raw) return res.status(404).send('Invoice not found');
     const invoice = publicInvoice(raw);
-    const details = invoice.snapshot;
-    const lines = invoice.lineItems.map((item: Raw) => `<li>${escapeHtml(item.description)} <strong>$${escapeHtml(item.amount.toFixed(2))}</strong></li>`).join('');
-    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'");
+    res.setHeader('Content-Security-Policy', INVOICE_VIEW_CSP);
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    return res.type('html').send(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Invoice ${escapeHtml(invoice.shortHash)}</title><style>body{font:16px system-ui;margin:0;background:#f4f5f2;color:#17352b}.sheet{max-width:680px;margin:32px auto;padding:32px;background:white;border-radius:16px}h1{margin:0 0 24px}dt{font-size:12px;text-transform:uppercase;color:#6a766e;margin-top:16px}dd{margin:4px 0}li{display:flex;justify-content:space-between;margin:8px 0}@media(max-width:700px){.sheet{margin:0;border-radius:0;min-height:100vh;padding:24px}}</style><main class="sheet"><h1>Soaring Eagles · Invoice</h1><p>Invoice #${escapeHtml(invoice.shortHash || '—')} · ${escapeHtml(invoice.type)}</p><dl><dt>Event</dt><dd>${escapeHtml(details.show || 'Custom invoice')}</dd><dt>Bill to</dt><dd>${escapeHtml(details.billingName || details.clientName || '')}</dd><dd>${escapeHtml(details.billingAddress || '')}</dd><dt>Date</dt><dd>${escapeHtml(iso(details.date)?.slice(0,10) || '')}</dd><dt>Location</dt><dd>${escapeHtml(details.location || '')}</dd></dl>${lines ? `<h2>Items</h2><ul>${lines}</ul>` : ''}<h2>Total due: $${escapeHtml(invoice.totalDue.toFixed(2))}</h2></main></html>`);
+    return res.type('html').send(renderPublicInvoiceHtml(invoice));
   });
   const resolveFinancialShow = async (value: unknown) => {
     const id = clean(value);
@@ -826,11 +823,31 @@ export function registerAdminRoutes(app: Express, context: {
       || null;
   };
 
+  const deleteInvoice = async (idOrHash: string): Promise<boolean> => {
+    const objectId = mongoId(idOrHash);
+    if (isMongoActive()) {
+      const result = await financialCollection('invoices').deleteOne({
+        $or: [...(objectId ? [{ _id: objectId }] : []), { hash: idOrHash }, { shortHash: idOrHash }],
+      } as any);
+      return result.deletedCount > 0;
+    }
+    if (localInvoices.delete(idOrHash)) return true;
+    const match = [...localInvoices.entries()].find(([, item]) => item.hash === idOrHash || item.shortHash === idOrHash);
+    if (!match) return false;
+    localInvoices.delete(match[0]);
+    return true;
+  };
+
   app.post('/api/v2/invoices', async (req, res) => {
     if (!await requireAdmin(req, res)) return;
     const result = await createInvoiceRecord(req.body || {});
     if (!result.ok) return res.status(result.status).json({ error: result.error });
     return res.status(201).json({ invoice: result.invoice, publicUrl: result.publicUrl });
+  });
+  app.delete('/api/v2/invoices/:id', async (req, res) => {
+    if (!await requireAdmin(req, res)) return;
+    const deleted = await deleteInvoice(req.params.id);
+    return deleted ? res.json({ success: true }) : res.status(404).json({ error: 'Invoice not found' });
   });
   return {
     syncRsvp,
@@ -851,6 +868,7 @@ export function registerAdminRoutes(app: Express, context: {
     listInvoices,
     findInvoice,
     createInvoice: createInvoiceRecord,
+    deleteInvoice,
     formatPublicInvoice: publicInvoice,
   };
 }

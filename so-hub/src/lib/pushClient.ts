@@ -83,7 +83,11 @@ export async function subscribeUserToPush(userName: string): Promise<{ success: 
     const readyReg = await navigator.serviceWorker.ready;
 
     // 3. Subscribe with VAPID Public Key
-    const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || 'BPdvyCCscHuSNjHvU0RoxJP8V3csB2UHgfaWzI4uBeOMvN0LBYm-PUh2t4orbeqaE4Hj6s2JnCEBdgqXXWsZJ00';
+    const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+    if (!vapidPublicKey) {
+      console.warn('NEXT_PUBLIC_VAPID_PUBLIC_KEY is not configured in environment variables.');
+      return { success: false, error: 'Push notification keys are not configured.' };
+    }
     const convertedKey = urlBase64ToUint8Array(vapidPublicKey);
 
     let subscription = await readyReg.pushManager.getSubscription();

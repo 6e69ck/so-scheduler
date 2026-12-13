@@ -78,7 +78,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
   if (isDeposit) {
     amountDue = basePrice * 0.25;
   } else {
-    amountDue = visualTotalPrice - paidBalance;
+    amountDue = visualTotalPrice * 0.75;
   }
 
   // Format date correctly from stored string mapping to UTC

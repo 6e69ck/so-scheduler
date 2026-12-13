@@ -76,7 +76,10 @@ export default function EventsScreen() {
     return [...groups.values()];
   }, [events, today, historyGrouping, historyPeriod]);
 
+  const currentOffset = useRef(0);
+
   function snapTo(y: number) {
+    if (y === calendarHeight && currentOffset.current >= calendarHeight) return;
     if (pendingSnap.current === y) return;
     pendingSnap.current = y;
     const willBeExpanded = y < calendarHeight - 1;
@@ -89,8 +92,16 @@ export default function EventsScreen() {
 
   function settle(event: NativeSyntheticEvent<NativeScrollEvent>, velocity = 0) {
     const offset = event.nativeEvent.contentOffset.y;
+    currentOffset.current = offset;
+    if (offset >= calendarHeight) {
+      pendingSnap.current = null;
+      return;
+    }
     const target = calendarSnapTarget(offset, calendarHeight, velocity);
-    if (target !== null && Math.abs(offset - target) > 2) snapTo(target);
+    if (target !== null && Math.abs(offset - target) > 2) {
+      if (target === calendarHeight && offset >= calendarHeight) return;
+      snapTo(target);
+    }
   }
 
   function selectDay(day: number) {
@@ -124,16 +135,30 @@ export default function EventsScreen() {
       scrollEventThrottle={16}
       decelerationRate="normal"
       onScroll={(event) => {
-        if (calendarHeight) {
-          const next = event.nativeEvent.contentOffset.y < calendarHeight - 1;
+        const y = event.nativeEvent.contentOffset.y;
+        currentOffset.current = y;
+        if (calendarHeight && pendingSnap.current === null) {
+          const next = y < calendarHeight - 1;
           if (isExpandedRef.current !== next) {
             isExpandedRef.current = next;
             setExpanded(next);
           }
         }
       }}
-      onScrollBeginDrag={() => { pendingSnap.current = null; }}
-      onScrollEndDrag={(event) => settle(event, event.nativeEvent.velocity?.y ?? 0)}
+      onScrollBeginDrag={(event) => {
+        if (pendingSnap.current !== null) {
+          pendingSnap.current = null;
+          scroll.current?.scrollTo({ y: event.nativeEvent.contentOffset.y, animated: false });
+        }
+      }}
+      onScrollEndDrag={(event) => {
+        const velocity = event.nativeEvent.velocity?.y ?? 0;
+        if (velocity < -0.2) {
+          pendingSnap.current = null;
+          return;
+        }
+        settle(event, velocity);
+      }}
       onMomentumScrollEnd={(event) => {
         if (pendingSnap.current !== null) {
           pendingSnap.current = null;
@@ -160,6 +185,7 @@ export default function EventsScreen() {
         accessibilityRole="button"
         accessibilityLabel={expanded ? 'Collapse calendar' : 'Expand calendar'}
         accessibilityState={{ expanded }}
+        hitSlop={{ top: 8, bottom: 8, left: 40, right: 40 }}
         onPress={() => snapTo(expanded ? calendarHeight : 0)}
         style={styles.handle}
       ><VectorIcon name={expanded ? 'up' : 'down'} color={colors.accent} /></Pressable>
@@ -191,8 +217,8 @@ const styles = StyleSheet.create({
   todayText: { color: colors.accentInk },
   dayDot: { position: 'absolute', bottom: 2, width: 4, height: 4, borderRadius: 2, backgroundColor: colors.accent },
   todayDot: { backgroundColor: colors.accentInk },
-  handle: { height: 32, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
-  events: { paddingVertical: 8 },
+  handle: { height: 32, backgroundColor: 'transparent', alignItems: 'center', justifyContent: 'center', borderBottomWidth: 0 },
+  events: { paddingBottom: 96 },
   historyContent: { paddingBottom: 96 },
   historyToolbar: { paddingHorizontal: 12, minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12 },
   historyLabel: { color: colors.muted, fontSize: 12, flex: 1 },

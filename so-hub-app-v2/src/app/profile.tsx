@@ -7,6 +7,7 @@ import { colors } from '../components/theme';
 import { useHub } from '../lib/hub-context';
 import { MaterialDateField } from '../components/material-date-time-picker';
 import { VectorIcon } from '../components/vector-icon';
+import { GenderPicker, formatGender } from '../components/gender-picker';
 
 export default function ProfileScreen() {
   const { currentUser, logout, updateProfile } = useHub();
@@ -85,7 +86,7 @@ export default function ProfileScreen() {
       <Field label="Full name" value={fullName} onChangeText={setFullName} />
       <Field label="Description" value={description} onChangeText={setDescription} multiline />
       <MaterialDateField label="Birthdate" value={birthdate || ''} onChange={setBirthdate} />
-      <Field label="Gender" value={gender} onChangeText={setGender} />
+      <GenderPicker label="Gender" value={gender} onChange={setGender} />
       <Field label="Phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
       <ReadOnly label="Email" value={currentUser.email || ''} />
       <ReadOnly label="Member ID" value={currentUser.id} />
@@ -96,7 +97,7 @@ export default function ProfileScreen() {
       {currentUser.description ? <Text style={styles.description}>{currentUser.description}</Text> : null}
       <ReadOnly label="Member ID" value={currentUser.id} /><ReadOnly label="Role" value={currentUser.role === 'admin' ? 'Admin' : 'Member'} />
       {currentUser.email ? <ReadOnly label="Email" value={currentUser.email} /> : null}
-      {currentUser.gender ? <ReadOnly label="Gender" value={currentUser.gender} /> : null}
+      {currentUser.gender ? <ReadOnly label="Gender" value={formatGender(currentUser.gender)} /> : null}
       {currentUser.birthdate ? <ReadOnly label="Date of birth" value={currentUser.birthdate} /> : null}
       {currentUser.phone ? <ReadOnly label="Phone" value={currentUser.phone} /> : null}
     </>}

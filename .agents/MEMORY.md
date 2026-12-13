@@ -30,14 +30,15 @@ Routing only. Consult at most five linked sources for a task; verify repository 
 
 - **Confirmed post deletion** → [Post deletion](memory/projects/so-api-v2/post-deletion.md); trigger words: delete post, remove post, confirmation, linked show preservation.
 - **Attachment menu above button** → [Attachment type menu](memory/projects/so-hub-app-v2/attachment-type-menu.md); trigger words: add attachment, Link Image Video, anchored popup.
+- **Show reminders and re-notification** → [Show reminders](memory/projects/so-hub-app-v2/show-reminders.md); trigger words: re-notify, show reminder, admin controls, push notification, members with notifications enabled.
+- **Legacy approval grouping** → [Management](memory/projects/so-hub-app-v2/account-lifecycle-management.md); trigger words: legacy accounts, waiting for approval, collapsed group.
 - **Database connection failure handling** → [API behavior](memory/projects/so-api-v2/connection-failures.md) and [native recovery](memory/projects/so-hub-app-v2/connection-recovery.md); trigger words: Can't reach server, MongoDB unavailable, connection failure, retry session, preserve login.
 - **Production-to-V2 read-only sync** → [Prod-to-V2 sync](memory/projects/so-api-v2/prod-to-v2-sync.md); trigger words: prod snapshot, sync-prod-to-v2, read-only export, BSON, verify-legacy-api.
 - **MCP connector & OAuth 2.1** → [MCP connector](memory/projects/so-api-v2/mcp-connector.md) and [Hub Settings MCP](memory/projects/so-hub-app-v2/hub-settings-mcp.md); trigger words: MCP, OAuth, ChatGPT, Muse, mcp:setup, Hub Settings, scoped token, audit log.
-- **Legacy approval grouping** → [Management](memory/projects/so-hub-app-v2/account-lifecycle-management.md); trigger words: legacy accounts, waiting for approval, collapsed group.
 
 - **API, auth, schemas, migration, development relay, account lifecycle** → [`so-api-v2`](memory/projects/so-api-v2/README.md); trigger words: Express, Mongo, JWT, schema, V1, Show, invoice, transaction, import, relay, invoice URL, push tokens, profile update, on-demand profile, post editing, username registration, mentions, API routes, architecture summary, inactive, suspended, approval, management users, admin role preservation.
 - **Shared Hub product behavior** → [`so-hub-v2`](memory/projects/so-hub-v2/README.md); trigger words: posts, events, RSVP, notifications, mentions, calendar, palette.
-- **Native app behavior and UX** → [`so-hub-app-v2`](memory/projects/so-hub-app-v2/README.md); trigger words: Expo, React Native, login flash, attendee profile, N/A RSVP, optimistic RSVP, show selector, Shows, event details, admin controls, profile save, discard edits, profile image crop, notification empty state, owl, calendar date jump, invoice link, financial disclosure, YouTube embeds, attachments, design, inactive account, suspended account, Management tab, approval.
+- **Native app behavior and UX** → [`so-hub-app-v2`](memory/projects/so-hub-app-v2/README.md); trigger words: Expo, React Native, login flash, attendee profile, N/A RSVP, optimistic RSVP, show selector, Shows, event details, admin controls, profile save, discard edits, gender picker, profile image crop, notification empty state, owl, calendar date jump, invoice link, financial disclosure, YouTube embeds, attachments, design, inactive account, suspended account, Management tab, approval.
 - **Astro website** → [`so-hub-site-v2`](memory/projects/so-hub-site-v2/README.md); trigger words: Astro, React islands, website mirror, media.
 
 ## Decisions

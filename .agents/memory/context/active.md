@@ -1,3 +1,3 @@
 # Active context
 
-[observed] (2026-11-10) The memory layout reorganization requested on this date is complete; no follow-up task is currently active. Re-read `.agents/MEMORY.md` and inspect the workspace before resuming earlier work.
+[observed] (2026-11-10) Unified gender input across the app with a shared GenderPicker offering Male/Female/Other in auth-modal, profile editing, and management. Typecheck and tests passing.

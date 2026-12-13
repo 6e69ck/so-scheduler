@@ -33,6 +33,10 @@ export default function MobileShell({ initialEvents }: MobileShellProps) {
   const checkNotificationStatusAndPrompt = async () => {
     if (typeof window === 'undefined') return;
     try {
+      if (localStorage.getItem('so_hub_notif_dont_show_again') === 'true') {
+        setShowNotificationPrompt(false);
+        return;
+      }
       if (isPushNotificationSupported()) {
         const sub = await getExistingSubscription();
         if (sub && Notification.permission === 'granted') {
@@ -41,7 +45,7 @@ export default function MobileShell({ initialEvents }: MobileShellProps) {
           return;
         }
       }
-      // If notifications are not enabled, always prompt!
+      // If notifications are not enabled, prompt!
       setShowNotificationPrompt(true);
     } catch {
       setShowNotificationPrompt(true);
@@ -185,6 +189,7 @@ export default function MobileShell({ initialEvents }: MobileShellProps) {
           userName={userName}
           onClose={() => setShowNotificationPrompt(false)}
           onSubscribed={() => triggerToast('Push notifications enabled!')}
+          onDontShowAgain={() => setShowNotificationPrompt(false)}
         />
       )}
 

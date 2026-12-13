@@ -200,6 +200,10 @@ export class HubApiClient {
     return this.request<{ invoice: Invoice; publicUrl: string }>('/invoices', { method: 'POST', token, body: input });
   }
 
+  deleteInvoice(token: string, id: string) {
+    return this.request<{ success: boolean }>(`/invoices/${encodeURIComponent(id)}`, { method: 'DELETE', token });
+  }
+
   managementUsers(token: string) {
     return this.request<{ users: User[] }>('/management/users', { token });
   }

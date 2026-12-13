@@ -89,6 +89,7 @@ export default function SettingsDrawer({
         if (res.success) {
           setIsSubscribed(true);
           localStorage.setItem('so_hub_push_enabled', 'true');
+          localStorage.removeItem('so_hub_notif_dont_show_again');
           setStatusMessage(t('pushEnabledSuccess'));
         } else {
           setStatusMessage(res.error || 'Failed to enable notifications');

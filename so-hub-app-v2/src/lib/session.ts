@@ -19,7 +19,12 @@ export class HubSession {
   private revision = 0;
   private writes: Promise<void> = Promise.resolve();
   private listeners = new Set<() => void>();
-  constructor(private api: ApiClient, private storage: Storage) {}
+  private api: ApiClient;
+  private storage: Storage;
+  constructor(api: ApiClient, storage: Storage) {
+    this.api = api;
+    this.storage = storage;
+  }
   getSnapshot = () => this.state;
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
   private update(state: SessionState) { this.state = state; this.listeners.forEach((listener) => listener()); }
@@ -190,6 +195,14 @@ export class HubSession {
     const { revision } = await this.authorized<{ success: boolean }>(`/events/${encodeURIComponent(eventId)}`, 'DELETE');
     if (revision === this.revision && this.state.status === 'authenticated') this.update({ ...this.state, data: { ...this.state.data, events: this.state.data.events.filter((event) => event.id !== eventId), posts: this.state.data.posts.filter((post) => post.eventId !== eventId) } });
   };
+  reNotifyEvent = async (eventId: string, options?: { title?: string; body?: string }) => {
+    const { result, revision } = await this.authorized<{ success: boolean; notifiedCount: number; inAppCount: number; title: string; body: string }>(`/events/${encodeURIComponent(eventId)}/re-notify`, 'POST', options);
+    if (revision === this.revision && this.state.status === 'authenticated') {
+      const data = await this.api.bootstrap(this.state.token);
+      if (revision === this.revision && this.state.status === 'authenticated') this.update({ ...this.state, data });
+    }
+    return result;
+  };
   updateShow = async (showId: string, patch: Partial<Show>) => {
     const { result, revision } = await this.authorized<{ show: Show }>(`/shows/${encodeURIComponent(showId)}`, 'PATCH', patch);
     if (revision === this.revision && this.state.status === 'authenticated') {
@@ -202,6 +215,7 @@ export class HubSession {
   updateTransaction = async (id: string, patch: Partial<Transaction>) => (await this.authorized<{ transaction: Transaction }>(`/transactions/${encodeURIComponent(id)}`, 'PATCH', patch)).result.transaction;
   deleteTransaction = async (id: string) => { await this.authorized<{ success: boolean }>(`/transactions/${encodeURIComponent(id)}`, 'DELETE'); };
   createInvoice = async (params: { eventId: string; type: string; customLineItems?: { description: string; amount: number }[]; customTotal?: number }) => (await this.authorized<{ invoice: Invoice }>('/invoices', 'POST', params)).result.invoice;
+  deleteInvoice = async (id: string) => { await this.authorized<{ success: boolean }>(`/invoices/${encodeURIComponent(id)}`, 'DELETE'); };
   mcpConfig = async () => (await this.authorized<McpConfigResponse>('/admin/mcp/config', 'GET')).result;
   createMcpToken = async (params: { name: string; scopes: McpScope[]; expiresInDays?: number | null }) => (await this.authorized<{ token: string; record: McpTokenRecord }>('/admin/mcp/tokens', 'POST', params)).result;
   revokeMcpToken = async (id: string) => (await this.authorized<{ success: boolean; record: McpTokenRecord }>(`/admin/mcp/tokens/${encodeURIComponent(id)}`, 'DELETE')).result.record;

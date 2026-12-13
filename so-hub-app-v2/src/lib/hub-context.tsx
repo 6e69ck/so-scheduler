@@ -34,11 +34,13 @@ type HubContextValue = Bootstrap & {
   createEvent: (params: CreateEventInput) => Promise<Event>;
   updateEvent: (eventId: string, patch: Partial<Event>) => Promise<Event>;
   deleteEvent: (eventId: string) => Promise<void>;
+  reNotifyEvent: (eventId: string, options?: { title?: string; body?: string }) => Promise<{ success: boolean; notifiedCount: number; inAppCount: number; title: string; body: string }>;
   updateShow: (showId: string, patch: Partial<Show>) => Promise<Show>;
   createTransaction: (params: Omit<Transaction, '_id'>) => Promise<Transaction>;
   updateTransaction: (id: string, patch: Partial<Transaction>) => Promise<Transaction>;
   deleteTransaction: (id: string) => Promise<void>;
   createInvoice: (params: { eventId: string; type: string; customLineItems?: { description: string; amount: number }[]; customTotal?: number }) => Promise<Invoice>;
+  deleteInvoice: (id: string) => Promise<void>;
   managementUsers: () => Promise<Bootstrap['currentUser'][]>;
   updateManagedUser: (id: string, patch: ManagedUserDetails) => Promise<Bootstrap['currentUser']>;
   updateManagedAccess: (id: string, patch: ManagedUserAccess) => Promise<Bootstrap['currentUser']>;
@@ -63,9 +65,9 @@ export function HubProvider({ children }: { children: React.ReactNode }) {
       getActiveShow: session.getActiveShow, listShows: session.listShows, refresh: session.refresh, markNotificationRead: session.markNotificationRead,
       registerPushToken: session.registerPushToken, removePushToken: session.removePushToken,
       eventDetails: session.eventDetails, createShow: session.createShow, createEvent: session.createEvent, updateEvent: session.updateEvent,
-      deleteEvent: session.deleteEvent, updateShow: session.updateShow,
+      deleteEvent: session.deleteEvent, reNotifyEvent: session.reNotifyEvent, updateShow: session.updateShow,
       createTransaction: session.createTransaction, updateTransaction: session.updateTransaction,
-      deleteTransaction: session.deleteTransaction, createInvoice: session.createInvoice,
+      deleteTransaction: session.deleteTransaction, createInvoice: session.createInvoice, deleteInvoice: session.deleteInvoice,
       managementUsers: session.managementUsers, updateManagedUser: session.updateManagedUser,
       updateManagedAccess: session.updateManagedAccess,
       mcpConfig: session.mcpConfig, createMcpToken: session.createMcpToken, revokeMcpToken: session.revokeMcpToken,

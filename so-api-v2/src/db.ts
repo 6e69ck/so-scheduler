@@ -77,7 +77,8 @@ const NotificationSchema = new Schema<Notification>({
   body: { type: String, default: '' },
   createdAt: { type: String, required: true, index: true },
   readAt: { type: String, default: null },
-  postId: { type: String, required: true },
+  postId: { type: String, default: '' },
+  eventId: { type: String, default: '' },
 }, { timestamps: false, versionKey: false });
 
 export const UserModel: mongoose.Model<User> =

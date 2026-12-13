@@ -19,10 +19,10 @@ export default function NotificationsScreen() {
       const cellAccentStyle = isHigh ? styles.cellHighPriority : isEvent ? styles.cellEvent : null;
       const typeStyle = isHigh ? styles.typeHighPriority : isEvent ? styles.typeEvent : styles.typeNormal;
 
-      return <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`Open notification: ${item.title}`} onPress={() => { void markNotificationRead(item.id).catch(() => {}); if (item.postId) router.push(`/post/${item.postId}` as Href); }} style={[styles.cell, cellAccentStyle]}>
+      return <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`Open notification: ${item.title}`} onPress={() => { void markNotificationRead(item.id).catch(() => {}); if (item.eventId) router.push(`/event/${item.eventId}` as Href); else if (item.postId) router.push(`/post/${item.postId}` as Href); }} style={[styles.cell, cellAccentStyle]}>
         <View style={styles.meta}>
           <Text style={[styles.type, typeStyle]}>
-            {isHigh ? 'High Priority' : item.type === 'event' ? 'Event' : 'Info'}
+            {isHigh ? (item.eventId ? 'Show Reminder' : 'High Priority') : item.type === 'event' ? 'Event' : 'Info'}
           </Text>
           <Text style={styles.date}>{new Date(item.createdAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}</Text>
         </View>

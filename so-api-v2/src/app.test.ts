@@ -291,7 +291,13 @@ test('event details keep show and finance private while admin edits remain linke
   assert.equal(publicJson.invoice.totalDue, 700);
   const publicView = await fetch(`${base}${generated.publicUrl}`);
   assert.equal(publicView.status, 200);
-  assert.equal((await publicView.text()).includes('Private notes'), false);
+  const publicHtml = await publicView.text();
+  assert.equal(publicHtml.includes('Private notes'), false);
+  assert.equal(publicHtml.includes('The Soaring Eagles'), true);
+  assert.equal(publicHtml.includes('Terms and Conditions'), true);
+  assert.equal(publicHtml.includes('Contract Agreement'), true);
+  assert.equal(publicHtml.includes('Print / Save PDF'), true);
+  assert.equal((await fetch(`${base}/api/v2/invoices/public/not-a-valid-hash/view`)).status, 404);
   const remainingResponse = await fetch(`${base}/api/v2/invoices`, {
     method: 'POST', headers: adminHeaders, body: JSON.stringify({ eventId: event.id, type: 'remaining' }),
   });
@@ -336,6 +342,11 @@ test('event details keep show and finance private while admin edits remain linke
   assert.equal((await fetch(`${base}/api/v2/shows/${show._id}`, { headers: bearer(memberToken) })).status, 403);
   assert.equal((await fetch(`${base}/api/v2/transactions`, { headers: bearer(memberToken) })).status, 403);
   assert.equal((await fetch(`${base}/api/v2/invoices`, { headers: bearer(memberToken) })).status, 403);
+  assert.equal((await fetch(`${base}/api/v2/invoices/${custom.invoice._id}`, { method: 'DELETE', headers: bearer(memberToken) })).status, 403);
+  const deleteInvoiceRes = await fetch(`${base}/api/v2/invoices/${custom.invoice._id}`, { method: 'DELETE', headers: bearer(adminToken) });
+  assert.equal(deleteInvoiceRes.status, 200);
+  assert.equal((await fetch(`${base}/api/v2/invoices/${custom.invoice._id}`, { method: 'DELETE', headers: bearer(adminToken) })).status, 404);
+  assert.equal((await fetch(`${base}/api/v2/invoices/public/${custom.invoice.hash}`)).status, 404);
   assert.equal((await fetch(`${base}/api/v2/events/${event.id}`)).status, 401);
 
   const deleted = await fetch(`${base}/api/v2/events/${event.id}`, { method: 'DELETE', headers: bearer(adminToken) });
@@ -465,3 +476,54 @@ test('staffing target does not prevent additional members joining a show', async
     }
   } finally { await fetch(`${base}/api/v2/events/${event.id}`, { method: 'DELETE', headers: bearer(adminToken) }); }
 });
+
+test('admin can re-notify show to members with notifications enabled; members cannot', async () => {
+  const created = await fetch(`${base}/api/v2/events`, {
+    method: 'POST', headers: { 'content-type': 'application/json', ...bearer(adminToken) },
+    body: JSON.stringify({ title: 'Gala Night Show', description: 'Annual gala', startsAt: '2026-11-20T19:00:00Z', endsAt: '2026-11-20T22:00:00Z', location: 'Roy Thomson Hall', capacity: 5 }),
+  });
+  assert.equal(created.status, 201);
+  const { event } = await created.json() as any;
+
+  try {
+    // Non-admin attempt should be forbidden
+    const forbidden = await fetch(`${base}/api/v2/events/${event.id}/re-notify`, {
+      method: 'POST', headers: { 'content-type': 'application/json', ...bearer(memberToken) },
+    });
+    assert.equal(forbidden.status, 403);
+
+    // Register push token for member
+    const registerToken = await fetch(`${base}/api/v2/push-tokens`, {
+      method: 'POST', headers: { 'content-type': 'application/json', ...bearer(memberToken) },
+      body: JSON.stringify({ token: 'ExponentPushToken[demo-test-token-1]', platform: 'ios' }),
+    });
+    assert.equal(registerToken.status, 200);
+
+    // Admin re-notifies
+    const renotify = await fetch(`${base}/api/v2/events/${event.id}/re-notify`, {
+      method: 'POST', headers: { 'content-type': 'application/json', ...bearer(adminToken) },
+    });
+    assert.equal(renotify.status, 200);
+    const result = await renotify.json() as any;
+    assert.equal(result.success, true);
+    assert.equal(result.notifiedCount, 1);
+    assert.ok(result.inAppCount > 0);
+    assert.match(result.title, /^Show reminder: Gala Night Show/);
+    assert.match(result.body, /Gala Night Show/);
+
+    // Member receives the in-app notification
+    const notificationsRes = await fetch(`${base}/api/v2/notifications`, { headers: bearer(memberToken) });
+    const notifs = await notificationsRes.json() as any;
+    const reminderNotif = notifs.notifications.find((n: any) => n.eventId === event.id);
+    assert.ok(reminderNotif);
+    assert.equal(reminderNotif.title, 'Show reminder: Gala Night Show');
+    assert.equal(reminderNotif.priority, 'high');
+  } finally {
+    await fetch(`${base}/api/v2/events/${event.id}`, { method: 'DELETE', headers: bearer(adminToken) });
+    await fetch(`${base}/api/v2/push-tokens`, {
+      method: 'DELETE', headers: { 'content-type': 'application/json', ...bearer(memberToken) },
+      body: JSON.stringify({ token: 'ExponentPushToken[demo-test-token-1]' }),
+    });
+  }
+});
+

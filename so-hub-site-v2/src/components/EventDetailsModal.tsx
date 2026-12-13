@@ -37,8 +37,7 @@ export function EventDetailsModal({
   const [txType, setTxType] = useState('e-transfer');
   const [txIntent, setTxIntent] = useState('payment');
   const [customInvoiceOpen, setCustomInvoiceOpen] = useState(false);
-  const [customDesc, setCustomDesc] = useState('');
-  const [customAmt, setCustomAmt] = useState('');
+  const [customLines, setCustomLines] = useState<Array<{ description: string; amount: string }>>([{ description: '', amount: '' }]);
   const [busyAction, setBusyAction] = useState(false);
 
   const isAdmin = currentUser.role === 'admin';
@@ -136,12 +135,36 @@ export function EventDetailsModal({
     }
   }
 
+  function toggleCustomInvoice() {
+    if (!customInvoiceOpen) {
+      const show = details?.admin?.show;
+      if (show) {
+        const base = Number(show.totalPrice) || 0;
+        const next: Array<{ description: string; amount: string }> = [
+          { description: show.show || 'Performance', amount: base.toFixed(2) },
+          ...(show.surcharges || []).map((item) => {
+            const raw = item.value?.trim() || '';
+            const val = Number.parseFloat(raw) || 0;
+            const calc = raw.endsWith('%') ? (base * val) / 100 : val;
+            return { description: item.name || 'Surcharge', amount: calc.toFixed(2) };
+          }),
+        ];
+        setCustomLines(next);
+      } else {
+        setCustomLines([{ description: '', amount: '' }]);
+      }
+    }
+    setCustomInvoiceOpen(!customInvoiceOpen);
+  }
+
   async function handleCreateCustomInvoice(e: FormEvent) {
     e.preventDefault();
     if (!event) return;
-    const amount = Number(customAmt);
-    if (!customDesc.trim() || !Number.isFinite(amount) || amount <= 0) {
-      alert('Enter a line item description and positive amount.');
+    const parsed = customLines
+      .map((line) => ({ description: line.description.trim(), amount: Number(line.amount) }))
+      .filter((line) => line.description && Number.isFinite(line.amount));
+    if (!parsed.length || parsed.some((line) => line.amount <= 0)) {
+      alert('Enter at least one line item with a description and positive amount.');
       return;
     }
     setBusyAction(true);
@@ -149,15 +172,27 @@ export function EventDetailsModal({
       await api.createInvoice(token, {
         eventId: details?.admin?.show?._id || event.id,
         type: 'custom',
-        customLineItems: [{ description: customDesc.trim(), amount }],
-        customTotal: amount,
+        customLineItems: parsed,
+        customTotal: parsed.reduce((sum, item) => sum + item.amount, 0),
       });
-      setCustomDesc('');
-      setCustomAmt('');
+      setCustomLines([{ description: '', amount: '' }]);
       setCustomInvoiceOpen(false);
       await load();
     } catch (err) {
       alert(err instanceof Error ? err.message : 'Could not create custom invoice.');
+    } finally {
+      setBusyAction(false);
+    }
+  }
+
+  async function handleDeleteInvoice(invoiceId: string, label: string) {
+    if (!window.confirm(`Delete ${label} permanently?`)) return;
+    setBusyAction(true);
+    try {
+      await api.deleteInvoice(token, invoiceId);
+      await load();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Could not delete invoice.');
     } finally {
       setBusyAction(false);
     }
@@ -339,7 +374,7 @@ export function EventDetailsModal({
                       <button
                         type="button"
                         disabled={busyAction}
-                        onClick={() => setCustomInvoiceOpen(!customInvoiceOpen)}
+                        onClick={toggleCustomInvoice}
                         className="rounded border border-[#313244] bg-[#1e1e2e] px-2 py-1 text-[11px] font-semibold text-[#cba6f7] hover:border-[#cba6f7]/50"
                       >
                         + custom
@@ -347,27 +382,79 @@ export function EventDetailsModal({
                     </div>
                   </div>
                   {customInvoiceOpen ? (
-                    <form onSubmit={(e) => { void handleCreateCustomInvoice(e); }} className="grid gap-2 rounded border border-[#313244] bg-[#1e1e2e] p-2.5 sm:grid-cols-[1fr_110px_auto]">
-                      <input type="text" required placeholder="Line item description" value={customDesc} onChange={(e) => setCustomDesc(e.target.value)} className="rounded border border-[#313244] bg-[#181825] px-2.5 py-1.5 text-xs text-[#cdd6f4]" />
-                      <input type="number" step="0.01" min="0.01" required placeholder="Amount ($)" value={customAmt} onChange={(e) => setCustomAmt(e.target.value)} className="rounded border border-[#313244] bg-[#181825] px-2.5 py-1.5 text-xs text-[#cdd6f4]" />
-                      <button type="submit" disabled={busyAction} className="rounded bg-[#cba6f7] px-3 py-1.5 text-xs font-bold text-[#11111b]">Create</button>
+                    <form onSubmit={(e) => { void handleCreateCustomInvoice(e); }} className="space-y-2 rounded border border-[#313244] bg-[#1e1e2e] p-2.5">
+                      {customLines.map((line, index) => (
+                        <div key={index} className="grid items-center gap-2 sm:grid-cols-[1fr_110px_auto]">
+                          <input
+                            type="text"
+                            required
+                            placeholder="Line item description"
+                            value={line.description}
+                            onChange={(e) => setCustomLines((prev) => prev.map((row, idx) => idx === index ? { ...row, description: e.target.value } : row))}
+                            className="rounded border border-[#313244] bg-[#181825] px-2.5 py-1.5 text-xs text-[#cdd6f4]"
+                          />
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0.01"
+                            required
+                            placeholder="Amount ($)"
+                            value={line.amount}
+                            onChange={(e) => setCustomLines((prev) => prev.map((row, idx) => idx === index ? { ...row, amount: e.target.value } : row))}
+                            className="rounded border border-[#313244] bg-[#181825] px-2.5 py-1.5 text-xs text-[#cdd6f4]"
+                          />
+                          <button
+                            type="button"
+                            disabled={customLines.length <= 1}
+                            onClick={() => setCustomLines((prev) => prev.filter((_, idx) => idx !== index))}
+                            className="rounded border border-[#313244] px-2 py-1.5 text-xs text-[#f38ba8] disabled:opacity-40"
+                            aria-label="Remove line item"
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        </div>
+                      ))}
+                      <div className="flex items-center justify-between pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setCustomLines((prev) => [...prev, { description: '', amount: '' }])}
+                          className="inline-flex items-center gap-1 rounded border border-[#313244] px-2 py-1 text-[11px] font-semibold text-[#cba6f7]"
+                        >
+                          <Plus size={12} /> Add line item
+                        </button>
+                        <button type="submit" disabled={busyAction} className="rounded bg-[#cba6f7] px-3 py-1.5 text-xs font-bold text-[#11111b]">Create</button>
+                      </div>
                     </form>
                   ) : null}
-                  {details.admin.invoices.map((inv) => (
-                    <div key={inv._id} className="flex items-center justify-between rounded border border-[#313244] bg-[#1e1e2e] px-3 py-2 text-xs">
-                      <span className="capitalize text-[#cdd6f4]">{inv.type} · {inv.shortHash || inv._id.slice(0, 8)}</span>
-                      {inv.hash ? (
-                        <a
-                          href={`${apiOrigin}/api/v2/invoices/public/${encodeURIComponent(inv.hash)}/view`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-[#cba6f7] hover:underline"
-                        >
-                          View <ExternalLink size={12} />
-                        </a>
-                      ) : null}
-                    </div>
-                  ))}
+                  {details.admin.invoices.map((inv) => {
+                    const invoiceLabel = `Invoice #${String(details.admin?.show?.eventNumber || 0).padStart(4, '0')} (${inv.shortHash || inv._id.slice(0, 8)})`;
+                    return (
+                      <div key={inv._id} className="flex items-center justify-between gap-2 rounded border border-[#313244] bg-[#1e1e2e] px-3 py-2 text-xs">
+                        <span className="capitalize text-[#cdd6f4]">{invoiceLabel} · {inv.type}</span>
+                        <div className="flex items-center gap-3">
+                          {inv.hash ? (
+                            <a
+                              href={`${apiOrigin}/api/v2/invoices/public/${encodeURIComponent(inv.hash)}/view`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-[#cba6f7] hover:underline"
+                            >
+                              View <ExternalLink size={12} />
+                            </a>
+                          ) : null}
+                          <button
+                            type="button"
+                            disabled={busyAction}
+                            onClick={() => { void handleDeleteInvoice(inv._id, invoiceLabel); }}
+                            className="text-[#f38ba8] disabled:opacity-50"
+                            aria-label={`Delete ${invoiceLabel}`}
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
 
                 <div className="space-y-2">

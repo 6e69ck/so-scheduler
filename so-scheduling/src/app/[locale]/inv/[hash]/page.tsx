@@ -116,7 +116,7 @@ export default function InvoicePage() {
     if (type === 'deposit') {
       finalDue = visualTotalPrice * 0.25;
     } else {
-      finalDue = visualTotalPrice - paidBalance;
+      finalDue = visualTotalPrice * 0.75;
     }
   } else if (type === 'custom') {
     lineItems = (customLineItems || []).map(li => ({ desc: li.description, amount: li.amount }));
@@ -233,8 +233,8 @@ export default function InvoicePage() {
                     )}
                     {type === 'remaining' && (
                       <div className="flex justify-between items-center text-[9pt] text-gray-500 font-medium uppercase tracking-wider">
-                        <span>Less Paid Balance</span>
-                        <span>-${paidBalance.toFixed(2)}</span>
+                        <span>Remaining Due</span>
+                        <span>75%</span>
                       </div>
                     )}
                     <div className="flex justify-between items-center py-2 border-t border-gray-200">

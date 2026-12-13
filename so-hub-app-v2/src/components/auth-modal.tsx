@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { colors } from './theme';
+import { GenderPicker } from './gender-picker';
 
 interface AuthModalProps {
   visible: boolean;
@@ -26,7 +27,6 @@ interface AuthModalProps {
   notice?: string;
 }
 
-const GENDER_OPTIONS = ['Female', 'Male', 'Non-Binary', 'Prefer not to say'];
 
 function formatBirthdateInput(raw: string, previous: string): string {
   if (raw.length < previous.length) {
@@ -62,7 +62,7 @@ export function AuthModal({ visible, onLogin, onRegister, notice }: AuthModalPro
   const [username, setUsername] = useState('');
   const [registerEmail, setRegisterEmail] = useState('');
   const [registerPassword, setRegisterPassword] = useState('');
-  const [gender, setGender] = useState('Female');
+  const [gender, setGender] = useState('male');
   const [birthdate, setBirthdate] = useState('');
 
   const [loading, setLoading] = useState(false);
@@ -246,28 +246,7 @@ export function AuthModal({ visible, onLogin, onRegister, notice }: AuthModalPro
                 autoComplete="email"
               />
 
-              <Text style={styles.label}>Gender *</Text>
-              <View style={styles.genderRow}>
-                {GENDER_OPTIONS.map((opt) => (
-                  <Pressable
-                    key={opt}
-                    onPress={() => setGender(opt.toLowerCase())}
-                    style={[
-                      styles.genderChip,
-                      gender.toLowerCase() === opt.toLowerCase() && styles.genderChipActive,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.genderChipText,
-                        gender.toLowerCase() === opt.toLowerCase() && styles.genderChipTextActive,
-                      ]}
-                    >
-                      {opt}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
+              <GenderPicker label="Gender" value={gender} onChange={setGender} required />
 
               <Text style={styles.label}>Date of Birth (YYYY-MM-DD) *</Text>
               <TextInput
@@ -414,32 +393,6 @@ const styles = StyleSheet.create({
     height: 44,
     color: colors.text,
     fontSize: 14,
-  },
-  genderRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 4,
-  },
-  genderChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 4,
-    backgroundColor: colors.panelAlt,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  genderChipActive: {
-    backgroundColor: colors.accent,
-    borderColor: colors.accent,
-  },
-  genderChipText: {
-    color: colors.text,
-    fontSize: 12,
-  },
-  genderChipTextActive: {
-    color: colors.accentInk,
-    fontWeight: '600',
   },
   submitButton: {
     backgroundColor: colors.accent,

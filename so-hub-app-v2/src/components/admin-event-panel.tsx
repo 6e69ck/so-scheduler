@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { ShowEditorModal } from './show-editor-modal';
 import { Alert, Linking, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { EventDetails, Show, Transaction } from '../lib/data';
+import { API_URL } from '../lib/data';
 import { useHub } from '../lib/hub-context';
+import { VectorIcon } from './vector-icon';
 import { colors } from './theme';
 import { parseTorontoInput, torontoInput } from '../lib/date-time';
 
@@ -61,7 +63,7 @@ function TransactionEditor({ item, onSaved }: { item: Transaction; onSaved: () =
 }
 const field = (show: Show, name: keyof Show) => String(show[name] ?? '');
 export function AdminEventPanel({ detail, onSaved, onDelete }: { detail: EventDetails; onSaved: () => void; onDelete: () => void }) {
-  const { updateEvent, updateShow, createPost, createTransaction, createInvoice } = useHub();
+  const { updateEvent, updateShow, createPost, createTransaction, createInvoice, deleteInvoice, reNotifyEvent } = useHub();
   const { event } = detail;
   const show = detail.admin?.show;
   const [editing, setEditing] = useState(false);
@@ -74,8 +76,19 @@ export function AdminEventPanel({ detail, onSaved, onDelete }: { detail: EventDe
   const [transactionAccount, setTransactionAccount] = useState('Bank');
   const [transactionIntent, setTransactionIntent] = useState('payment');
   const [transactionNotes, setTransactionNotes] = useState('');
-  const [customItems, setCustomItems] = useState('');
   const basePrice = Number(show?.totalPrice || 0);
+  const defaultCustomLines = show
+    ? [
+        `${show.show || 'Performance'} | ${basePrice.toFixed(2)}`,
+        ...(show.surcharges || []).map((item) => {
+          const raw = item.value?.trim() || '';
+          const val = Number.parseFloat(raw) || 0;
+          const calculated = raw.endsWith('%') ? (basePrice * val) / 100 : val;
+          return `${item.name || 'Surcharge'} | ${calculated.toFixed(2)}`;
+        }),
+      ].join('\n')
+    : '';
+  const [customItems, setCustomItems] = useState(defaultCustomLines);
   const surchargeTotal = (show?.surcharges || []).reduce((sum, item) => {
     const raw = item.value?.trim() || '';
     const value = Number.parseFloat(raw);
@@ -91,7 +104,15 @@ export function AdminEventPanel({ detail, onSaved, onDelete }: { detail: EventDe
   }
   function invoiceUrl(hash: string) {
     const adminOrigin = process.env.EXPO_PUBLIC_ADMIN_URL?.replace(/\/$/, '');
-    return `${adminOrigin || 'https://admin.thesoaringeagles.ca'}/en/inv/${encodeURIComponent(hash)}`;
+    return adminOrigin
+      ? `${adminOrigin}/en/inv/${encodeURIComponent(hash)}`
+      : `${(API_URL || 'https://api-v2.thesoaringeagles.ca').replace(/\/$/, '')}/api/v2/invoices/public/${encodeURIComponent(hash)}/view`;
+  }
+  function confirmDeleteInvoice(invoiceId: string, label: string) {
+    Alert.alert('Delete invoice', `Delete ${label} permanently?`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => { void act(() => deleteInvoice(invoiceId), 'Invoice deleted.'); } },
+    ]);
   }
   async function customInvoice() {
     const lines = customItems.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
@@ -119,6 +140,31 @@ export function AdminEventPanel({ detail, onSaved, onDelete }: { detail: EventDe
     } finally { setBusy(false); }
   }
 
+  async function sendReminder() {
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const result = await reNotifyEvent(event.id);
+      const count = typeof result?.notifiedCount === 'number' ? result.notifiedCount : undefined;
+      setNotice(count !== undefined && count > 0
+        ? `Show reminder pushed to ${count} ${count === 1 ? 'member' : 'members'} with notifications enabled.`
+        : 'Show reminder notification pushed.');
+      onSaved();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not send reminder notification.');
+    } finally { setBusy(false); }
+  }
+
+  function confirmReNotify() {
+    Alert.alert(
+      'Re-notify members?',
+      'Push a show reminder notification to all members with notifications enabled?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Re-notify', onPress: () => { void sendReminder(); } },
+      ]
+    );
+  }
+
   return <View style={styles.panel}>
     <View style={styles.heading}><Text style={styles.headingText}>Admin controls</Text><Pressable accessibilityRole="button" onPress={() => setEditing(true)}><Text style={styles.link}>Edit</Text></Pressable></View>
     {notice ? <Text style={styles.notice}>{notice}</Text> : null}
@@ -126,7 +172,10 @@ export function AdminEventPanel({ detail, onSaved, onDelete }: { detail: EventDe
     <ShowEditorModal visible={editing} detail={detail} onClose={() => setEditing(false)} onSaved={onSaved} />
     <Text style={styles.summary}>Source: {show ? `Scheduling show ${show.eventNumber ?? ''}` : 'Standalone show'} · {event.status}</Text>
     {show ? <><Text style={styles.summary}>Client: {field(show, 'clientName') || '—'} · {field(show, 'companyName') || '—'}</Text><Text style={styles.summary}>Billing: {field(show, 'billingName') || '—'} · {field(show, 'billingPhone') || '—'}</Text></> : null}
-    <Button label={busy ? 'Working…' : 'Publish event to Home'} disabled={busy} onPress={() => { void publishToHome(); }} />
+    <View style={styles.row}>
+      <View style={styles.half}><Button label={busy ? 'Working…' : 'Publish event to Home'} disabled={busy} onPress={() => { void publishToHome(); }} /></View>
+      <View style={styles.half}><Button label={busy ? 'Working…' : 'Re-notify'} disabled={busy} onPress={confirmReNotify} /></View>
+    </View>
     {show ? <View style={styles.finance}>
       <DisclosureSection title={`Financials · ${detail.admin?.transactions.length ?? 0} transactions · ${detail.admin?.invoices.length ?? 0} invoices`}>
       <Text style={styles.summary}>Base ${basePrice.toFixed(2)} · Surcharges ${surchargeTotal.toFixed(2)}</Text>
@@ -135,7 +184,20 @@ export function AdminEventPanel({ detail, onSaved, onDelete }: { detail: EventDe
       {(detail.admin?.transactions || []).map((item) => <TransactionEditor key={String(item._id)} item={item} onSaved={onSaved} />)}
       </DisclosureSection>
       <DisclosureSection title="Invoices">
-      {(detail.admin?.invoices || []).map((item) => <View key={String(item._id)} style={styles.recordBox}><Text style={styles.record}>Invoice {item.shortHash || String(item._id).slice(-6)} · {item.type}</Text>{item.hash ? <View style={styles.row}><View style={styles.half}><Button label="Open" onPress={() => { void Linking.openURL(invoiceUrl(item.hash!)).catch(() => setError('Could not open invoice.')); }} /></View><View style={styles.half}><Button label="Share" onPress={() => { void Share.share({ message: invoiceUrl(item.hash!) }).catch(() => setError('Could not share invoice.')); }} /></View></View> : null}</View>)}
+      {(detail.admin?.invoices || []).map((item) => {
+        const invoiceLabel = `Invoice #${String(show?.eventNumber || 0).padStart(4, '0')} (${item.shortHash || String(item._id).slice(-6)})`;
+        return (
+          <View key={String(item._id)} style={styles.recordBox}>
+            <View style={styles.recordHeader}>
+              <Text style={styles.record}>{invoiceLabel} · {item.type}</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${invoiceLabel}`} disabled={busy} onPress={() => confirmDeleteInvoice(String(item._id), invoiceLabel)} style={styles.trashButton}>
+                <VectorIcon name="trash" color={colors.danger} size={18} />
+              </Pressable>
+            </View>
+            {item.hash ? <View style={styles.row}><View style={styles.half}><Button label="Open" onPress={() => { void Linking.openURL(invoiceUrl(item.hash!)).catch(() => setError('Could not open invoice.')); }} /></View><View style={styles.half}><Button label="Share" onPress={() => { void Share.share({ message: invoiceUrl(item.hash!) }).catch(() => setError('Could not share invoice.')); }} /></View></View> : null}
+          </View>
+        );
+      })}
       {!detail.admin?.invoices.length ? <Text style={styles.summary}>No invoices yet.</Text> : null}
       </DisclosureSection>
       <DisclosureSection title="Add transaction">
@@ -169,5 +231,5 @@ const styles = StyleSheet.create({
   disclosure: { borderWidth: 1, borderColor: colors.line, borderRadius: 5, marginBottom: 8, overflow: 'hidden' }, disclosureHeader: { minHeight: 48, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.panel }, disclosureTitle: { color: colors.text, fontSize: 14, fontWeight: '600' }, disclosureAction: { color: colors.accent, fontSize: 12, fontWeight: '600' }, disclosureBody: { padding: 10, backgroundColor: colors.background },
   timeButton: { minHeight: 46, borderWidth: 1, borderColor: colors.line, borderRadius: 4, backgroundColor: colors.panel, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, timeValue: { color: colors.text, fontSize: 15, fontWeight: '600' }, timeHint: { color: colors.accent, fontSize: 12 },
   modalBackdrop: { flex: 1, backgroundColor: '#0009', alignItems: 'center', justifyContent: 'center', padding: 16 }, timeModal: { width: '100%', maxWidth: 440, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.line, borderRadius: 8, padding: 14 }, timeModalTitle: { color: colors.text, fontSize: 17, fontWeight: '700' }, timePreview: { color: colors.accent, fontSize: 20, fontWeight: '700', marginVertical: 12 }, timeOptions: { gap: 6, paddingVertical: 8 }, timeOption: { width: 42, height: 42, borderWidth: 1, borderColor: colors.line, borderRadius: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.panel }, timeOptionSelected: { borderColor: colors.accent, backgroundColor: colors.accent }, timeOptionText: { color: colors.text, fontSize: 13 }, parentModal: { width: '100%', maxWidth: 480, maxHeight: '82%', backgroundColor: colors.background, borderWidth: 1, borderColor: colors.line, borderRadius: 8, padding: 14 }, parentList: { marginTop: 8 }, parentOption: { paddingVertical: 11, paddingHorizontal: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line }, parentTitle: { color: colors.text, fontSize: 14, fontWeight: '600' }, parentMeta: { color: colors.muted, fontSize: 12, marginTop: 3 },
-  addToken: { minHeight: 44, paddingHorizontal: 13, justifyContent: 'center', backgroundColor: colors.panelAlt, borderRadius: 4 }, actionText: { color: colors.accent, fontSize: 12, fontWeight: '600' }, tokens: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }, token: { backgroundColor: colors.panelAlt, paddingVertical: 7, paddingHorizontal: 9, borderRadius: 4, flexDirection: 'row', gap: 8, alignItems: 'center' }, tokenText: { color: colors.text, fontSize: 12 }, removeToken: { alignSelf: 'flex-end', backgroundColor: colors.panelAlt, borderRadius: 4, paddingHorizontal: 8, paddingVertical: 9, marginBottom: 10 }, removeTokenText: { color: colors.danger, fontSize: 11, fontWeight: '600' }, surchargeRow: { flexDirection: 'row', gap: 7, alignItems: 'flex-end' }, surchargeName: { flex: 1 }, surchargeAmount: { width: 112 },
+  addToken: { minHeight: 44, paddingHorizontal: 13, justifyContent: 'center', backgroundColor: colors.panelAlt, borderRadius: 4 }, actionText: { color: colors.accent, fontSize: 12, fontWeight: '600' }, tokens: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }, token: { backgroundColor: colors.panelAlt, paddingVertical: 7, paddingHorizontal: 9, borderRadius: 4, flexDirection: 'row', gap: 8, alignItems: 'center' }, tokenText: { color: colors.text, fontSize: 12 }, removeToken: { alignSelf: 'flex-end', backgroundColor: colors.panelAlt, borderRadius: 4, paddingHorizontal: 8, paddingVertical: 9, marginBottom: 10 }, removeTokenText: { color: colors.danger, fontSize: 11, fontWeight: '600' }, surchargeRow: { flexDirection: 'row', gap: 7, alignItems: 'flex-end' }, surchargeName: { flex: 1 }, surchargeAmount: { width: 112 }, trashButton: { minWidth: 36, minHeight: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 4, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.panel },
 });
