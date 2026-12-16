@@ -4,7 +4,7 @@ Routing only. Consult at most five linked sources for a task; verify repository 
 
 ## Project features
 
-- **Build warnings** → [Build investigations](memory/projects/workspace/build-warnings.md); trigger words: multiple lockfiles, workspace root, turbopack.root, module.register, registerHooks, DEP0205, Tailwind loader.
+- **Build warnings** → [Build investigations](memory/projects/workspace/build-warnings.md); trigger words: multiple lockfiles, workspace root, turbopack.root, module.register, registerHooks, DEP0205, Tailwind loader, styled-jsx, style jsx global, TypeScript build, missing outputs, Turbo cache.
 
 - **Shared monorepo environment and R2 setup** → [Shared environment](memory/projects/workspace/shared-environment.md), [root env decision](memory/decisions/shared-root-env.md), and [R2 setup](memory/projects/so-api-v2/r2-setup.md); trigger words: global .env, root .env, env:link, r2:check, bucket, storage credentials.
 
