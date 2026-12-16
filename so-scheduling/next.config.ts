@@ -9,7 +9,7 @@ loadEnvConfig(path.resolve(__dirname, '..'));
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  turbopack: { root: path.resolve(__dirname, '..') },
 };
 
 export default withNextIntl(nextConfig);

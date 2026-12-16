@@ -4,6 +4,8 @@ Routing only. Consult at most five linked sources for a task; verify repository 
 
 ## Project features
 
+- **Build warnings** → [Build investigations](memory/projects/workspace/build-warnings.md); trigger words: multiple lockfiles, workspace root, turbopack.root, module.register, registerHooks, DEP0205, Tailwind loader.
+
 - **Shared monorepo environment and R2 setup** → [Shared environment](memory/projects/workspace/shared-environment.md), [root env decision](memory/decisions/shared-root-env.md), and [R2 setup](memory/projects/so-api-v2/r2-setup.md); trigger words: global .env, root .env, env:link, r2:check, bucket, storage credentials.
 
 - **Receipts and accounting** → [Receipt API](memory/projects/so-api-v2/receipts.md) and [native receipts](memory/projects/so-hub-app-v2/receipts.md); trigger words: receipt scan, crop handles, reimbursement, accounting, ledger, disapprove, expense, R2 receipts.
